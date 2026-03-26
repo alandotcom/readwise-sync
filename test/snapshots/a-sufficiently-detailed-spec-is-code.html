@@ -1,0 +1,498 @@
+<p>
+  This post is essentially
+  <a href="https://www.commitstrip.com/en/2016/08/25/a-very-comprehensive-and-precise-spec/?"
+    >this comic strip</a
+  >
+  expanded into a full-length post:
+</p>
+<figure>
+  <img alt="" src="https://haskellforall.com/imgs/a-sufficiently-detailed-spec-is-code/comic.jpg" />
+</figure>
+<p>
+  For a long time I didn't need a post like the one I'm about to write. If someone brought up the
+  idea of generating code from specifications I'd share the above image with them and that would
+  usually do the trick.
+</p>
+<p>
+  However, agentic coding advocates claim to have found a way to defy gravity and generate code
+  purely from specification documents. Moreover, they've also muddied the waters enough that I
+  believe the above comic strip warrants additional commentary for why their claims are misleading.
+</p>
+<p>In my experience their advocacy is rooted in two common misconceptions:</p>
+<ul>
+  <li>
+    <p>
+      <em
+        ><strong>Misconception 1:</strong> specification documents are simpler than the
+        corresponding code</em
+      >
+    </p>
+    <p>
+      They lean on this misconception when marketing agentic coding to believers who think of
+      agentic coding as the next generation of outsourcing. They dream of engineers being turned
+      into managers who author specification documents which they farm out to a team of agents to do
+      the work, which only works if it's cheaper to specify the work than to do the work.
+    </p>
+  </li>
+  <li>
+    <p>
+      <em
+        ><strong>Misconception 2:</strong> specification work must be more thoughtful than coding
+        work</em
+      >
+    </p>
+    <p>
+      They lean on this misconception when marketing agentic coding to skeptics concerned that
+      agentic coding will produce unmaintainable slop. The argument is that filtering the work
+      through a specification document will improve quality and promote better engineering
+      practices.
+    </p>
+  </li>
+</ul>
+<p>I'll break down why I believe those are misconceptions using a concrete example.</p>
+<h3>Thinly-veiled code</h3>
+<p>
+  I'll begin from OpenAI's <a href="https://github.com/openai/symphony">Symphony</a> project, which
+  OpenAI heralds as as an example of how to generate a project from a specification document.
+</p>
+<p>
+  The Symphony project is an agent orchestrator that claims to be generated from a "specification"
+  (<a
+    href="https://github.com/openai/symphony/blob/b0e0ff0082236a73c12a48483d0c6036fdd31fe1/SPEC.md"
+    >SPEC.md</a
+  >), and I say "specification" in quotes because this file is less of a specification and more like
+  pseudocode in markdown form. If you scratch the surface of the document you'll find it contains
+  things like prose dumps of the database schema:
+</p>
+<blockquote>
+  <h4>4.1.6 Live Session (Agent Session Metadata)</h4>
+  <p>State tracked while a coding-agent subprocess is running.</p>
+  <p>Fields:</p>
+  <ul>
+    <li><code>session_id</code> (string, <code>&lt;thread_id&gt;-&lt;turn_id&gt;</code>)</li>
+    <li><code>thread_id</code> (string)</li>
+    <li><code>turn_id</code> (string)</li>
+    <li><code>codex_app_server_pid</code> (string or null)</li>
+    <li><code>last_codex_event</code> (string/enum or null)</li>
+    <li><code>last_codex_timestamp</code> (timestamp or null)</li>
+    <li><code>last_codex_message</code> (summarized payload)</li>
+    <li><code>codex_input_tokens</code> (integer)</li>
+    <li><code>codex_output_tokens</code> (integer)</li>
+    <li><code>codex_total_tokens</code> (integer)</li>
+    <li><code>last_reported_input_tokens</code> (integer)</li>
+    <li><code>last_reported_output_tokens</code> (integer)</li>
+    <li><code>last_reported_total_tokens</code> (integer)</li>
+    <li>
+      <code>turn_count</code> (integer)
+      <ul>
+        <li>Number of coding-agent turns started within the current worker lifetime.</li>
+      </ul>
+    </li>
+  </ul>
+</blockquote>
+<p>… or prose dumps of code:</p>
+<blockquote>
+  <h3>8.3 Concurrency Control</h3>
+  <p>Global limit:</p>
+  <ul>
+    <li><code>available_slots = max(max_concurrent_agents - running_count, 0)</code></li>
+  </ul>
+  <p>Per-state limit:</p>
+  <ul>
+    <li><code>max_concurrent_agents_by_state[state]</code> if present (state key normalized)</li>
+    <li>otherwise fallback to global limit</li>
+  </ul>
+  <p>The runtime counts issues by their current tracked state in the <code>running</code> map.</p>
+  <h3>8.4 Retry and Backoff</h3>
+  <p>Retry entry creation:</p>
+  <ul>
+    <li>Cancel any existing retry timer for the same issue.</li>
+    <li>
+      Store <code>attempt</code>, <code>identifier</code>, <code>error</code>,
+      <code>due_at_ms</code>, and new timer handle.
+    </li>
+  </ul>
+  <p>Backoff formula:</p>
+  <ul>
+    <li>
+      Normal continuation retries after a clean worker exit use a short fixed delay of
+      <code>1000</code> ms.
+    </li>
+    <li>
+      Failure-driven retries use
+      <code>delay = min(10000 * 2^(attempt - 1), agent.max_retry_backoff_ms)</code>.
+    </li>
+    <li>Power is capped by the configured max retry backoff (default <code>300000</code> / 5m).</li>
+  </ul>
+  <p>Retry handling behavior:</p>
+  <ol>
+    <li>Fetch active candidate issues (not all issues).</li>
+    <li>Find the specific issue by <code>issue_id</code>.</li>
+    <li>If not found, release claim.</li>
+    <li>
+      If found and still candidate-eligible:
+      <ul>
+        <li>Dispatch if slots are available.</li>
+        <li>Otherwise requeue with error <code>no available orchestrator slots</code>.</li>
+      </ul>
+    </li>
+    <li>If found but no longer active, release claim.</li>
+  </ol>
+</blockquote>
+<p>… or sections added explicitly added to babysit the model's code generation, like this:</p>
+<blockquote>
+  <h3>6.4 Config Fields Summary (Cheat Sheet)</h3>
+  <p>
+    This section is intentionally redundant so a coding agent can implement the config layer
+    quickly.
+  </p>
+  <ul>
+    <li><code>tracker.kind</code>: string, required, currently <code>linear</code></li>
+    <li>
+      <code>tracker.endpoint</code>: string, default
+      <code>https://api.linear.app/graphql</code> when <code>tracker.kind=linear</code>
+    </li>
+  </ul>
+</blockquote>
+<p>
+  … or outright code<sup
+    ><a
+      data-footnote-ref=""
+      href="https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fn-1"
+      >1</a
+    ></sup
+  >:
+</p>
+<blockquote>
+  <h2>16. Reference Algorithms (Language-Agnostic)</h2>
+  <h3>16.1 Service Startup</h3>
+  <pre><code>function start_service():
+  configure_logging()
+  start_observability_outputs()
+  start_workflow_watch(on_change=reload_and_reapply_workflow)
+
+  state = {
+    poll_interval_ms: get_config_poll_interval_ms(),
+    max_concurrent_agents: get_config_max_concurrent_agents(),
+    running: {},
+    claimed: set(),
+    retry_attempts: {},
+    completed: set(),
+    codex_totals: {input_tokens: 0, output_tokens: 0, total_tokens: 0, seconds_running: 0},
+    codex_rate_limits: null
+  }
+
+  validation = validate_dispatch_config()
+  if validation is not ok:
+    log_validation_error(validation)
+    fail_startup(validation)
+
+  startup_terminal_workspace_cleanup()
+  schedule_tick(delay_ms=0)
+
+  event_loop(state)</code></pre>
+</blockquote>
+<p>
+  I feel like it's pretty disingenuous for agentic coding advocates to market this as a substitute
+  for code when the specification document reads like code (or in some cases is literally code).
+</p>
+<p>
+  Don't get me wrong: I'm not saying that specification documents should never include pseudocode or
+  a reference implementation; those are both fairly common in specification work. However, you can't
+  claim that specification documents are a substitute for code when they read like code.
+</p>
+<p>I bring this up because I believe Symphony illustrates the first misconception well:</p>
+<p>
+  <em
+    ><strong>Misconception 1:</strong> specification documents are simpler than the corresponding
+    code</em
+  >
+</p>
+<p>
+  If you try to make a specification document precise enough to reliably generate a working
+  implementation you <strong>must necessarily contort the document into code</strong> or something
+  strongly resembling code (like highly structured and formal English).
+</p>
+<p>
+  <a href="https://www.cs.utexas.edu/~EWD/transcriptions/EWD06xx/EWD667.html"
+    >Dijkstra explains why this is inevitable</a
+  >:
+</p>
+<blockquote>
+  <p>
+    We know in the meantime that the choice of an interface is not just a division of (a fixed
+    amount of) labour, because the work involved in co-operating and communicating across the
+    interface has to be added. We know in the meantime —from sobering experience, I may add— that a
+    change of interface can easily increase at both sides of the fence the amount of work to be done
+    (even drastically so). Hence the increased preference for what are now called "narrow
+    interfaces". Therefore, although changing to communication between machine and man conducted in
+    the latter's native tongue would greatly increase the machine's burden, we have to challenge the
+    assumption that this would simplify man's life.
+  </p>
+  <p>
+    A short look at the history of mathematics shows how justified this challenge is. Greek
+    mathematics got stuck because it remained a verbal, pictorial activity, Moslem "algebra", after
+    a timid attempt at symbolism, died when it returned to the rhetoric style, and the modern
+    civilized world could only emerge —for better or for worse— when Western Europe could free
+    itself from the fetters of medieval scholasticism —a vain attempt at verbal precision!— thanks
+    to the carefully, or at least consciously designed formal symbolisms that we owe to people like
+    Vieta, Descartes, Leibniz, and (later) Boole.
+  </p>
+</blockquote>
+<p>
+  Agentic coders are learning the hard way that you can't escape the "narrow interfaces" (read:
+  code) that engineering labor requires; you can only transmute that labor into something
+  superficially different which still demands the same precision.
+</p>
+<h3>Flakiness</h3>
+<p>
+  Also, generating code from specifications <em>doesn't even reliably work</em>! I actually tried to
+  do what the Symphony
+  <a
+    href="https://github.com/openai/symphony/blob/b0e0ff0082236a73c12a48483d0c6036fdd31fe1/README.md"
+    >README</a
+  >
+  suggested:
+</p>
+<blockquote>
+  <p>Tell your favorite coding agent to build Symphony in a programming language of your choice:</p>
+  <blockquote>
+    <p>
+      Implement Symphony according to the following spec:
+      <a href="https://github.com/openai/symphony/blob/main/SPEC.md"
+        >https://github.com/openai/symphony/blob/main/SPEC.md</a
+      >
+    </p>
+  </blockquote>
+</blockquote>
+<p>
+  I asked Claude Code to build Symphony in a programming language of my choice (Haskell<sup
+    ><a
+      data-footnote-ref=""
+      href="https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fn-2"
+      >2</a
+    ></sup
+  >, if you couldn't guess from the name of my blog) and it did not work. You can find the result in
+  my
+  <a href="https://github.com/Gabriella439/symphony-haskell"
+    ><code>Gabriella439/symphony-haskell</code> repository</a
+  >.
+</p>
+<p>
+  Not only were there multiple bugs (which I had to prompt Claude to fix and you can find those
+  fixes in the commit history), but even when things "worked" (meaning: no error messages) the
+  <code>codex</code> agent just spun silently without making any progress on the following sample
+  Linear ticket:
+</p>
+<blockquote>
+  <h3>Create a new blank repository</h3>
+  <p>No need to create a GitHub project. Just create a blank <code>git</code> repository</p>
+</blockquote>
+<p>
+  Ino ther words, Symphony's "vain attempt at verbal precision" (to use Dijkstra's words)
+  <strong>still</strong> fails to reliably generate a working implementation<sup
+    ><a
+      data-footnote-ref=""
+      href="https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fn-3"
+      >3</a
+    ></sup
+  >.
+</p>
+<p>
+  This problem also isn't limited to Symphony: we see this same problem even for well-known
+  specifications like YAML. The <a href="https://yaml.org/spec/1.2.2/">YAML specification</a> is
+  extremely detailed, widely used, and includes a
+  <a href="https://github.com/yaml/yaml-test-suite">conformance test suite</a> and the vast majority
+  of YAML implementations still do not conform fully to the spec.
+</p>
+<p>
+  Symphony could try to fix the flakiness by expanding the specification but it's already pretty
+  long, clocking in at <strong>1/6 the size of the included Elixir implementation!</strong> If the
+  specification were to grow any further they would recapitulate Borges's "On Exactitude in Science"
+  short story:
+</p>
+<blockquote>
+  <p>
+    …In that Empire, the Art of Cartography attained such Perfection that the map of a single
+    Province occupied the entirety of a City, and the map of the Empire, the entirety of a Province.
+    In time, those Unconscionable Maps no longer satisfied, and the Cartographers Guilds struck a
+    Map of the Empire whose size was that of the Empire, and which coincided point for point with
+    it. The following Generations, who were not so fond of the Study of Cartography as their
+    Forebears had been, saw that that vast Map was Useless, and not without some Pitilessness was
+    it, that they delivered it up to the Inclemencies of Sun and Winters. In the Deserts of the
+    West, still today, there are Tattered Ruins of that Map, inhabited by Animals and Beggars; in
+    all the Land there is no other Relic of the Disciplines of Geography.
+  </p>
+</blockquote>
+<h3>Slop</h3>
+<p>
+  Specification work is supposed to be <em>harder</em> than coding. Typically the reason we write
+  specification documents before doing the work is to encourage viewing the project through a
+  contemplative and critical lens, because once coding begins we switch gears and become driven with
+  a bias to action.
+</p>
+<p>So then why do I say that this is a misconception:</p>
+<p>
+  <em
+    ><strong>Misconception 2:</strong> specification work must be more thoughtful than coding
+    work</em
+  >
+</p>
+<p>
+  The problem is that this sort of thoughtfulness is no longer something we can take for granted
+  thanks to the industry push to reduce and devalue labor at tech companies. When you begin from the
+  premise of "I told people specification work should be easier than coding" then you set yourself
+  up to fail. There is no way that you can do the difficult and uncomfortable work that
+  specification writing requires if you optimize for delivery speed. That's how you get something
+  like the Symphony "specification" that looks superficially like a specification document but then
+  falls apart under closer scrutiny.
+</p>
+<p>
+  In fact, the Symphony specification reads as AI-written slop.
+  <a
+    href="https://github.com/openai/symphony/blob/b0e0ff0082236a73c12a48483d0c6036fdd31fe1/SPEC.md#105-approval-tool-calls-and-user-input-policy"
+    >Section 10.5</a
+  >
+  is a particularly egregious example of the slop I'm talking about, such as this excerpt:
+</p>
+<blockquote>
+  <p><code>linear_graphql</code> extension contract:</p>
+  <ul>
+    <li>
+      <p>
+        Purpose: execute a raw GraphQL query or mutation against Linear using Symphony's configured
+        tracker auth for the current session.
+      </p>
+    </li>
+    <li>
+      <p>
+        Availability: only meaningful when <code>tracker.kind == "linear"</code> and valid Linear
+        auth is configured.
+      </p>
+    </li>
+    <li>
+      <p>Preferred input shape:</p>
+      <pre><code>{
+  "query": "single GraphQL query or mutation document",
+  "variables": {
+    "optional": "graphql variables object"
+  }
+}</code></pre>
+    </li>
+    <li>
+      <p><code>query</code> must be a non-empty string.</p>
+    </li>
+    <li>
+      <p><code>query</code> must contain exactly one GraphQL operation.</p>
+    </li>
+    <li>
+      <p><code>variables</code> is optional and, when present, must be a JSON object.</p>
+    </li>
+    <li>
+      <p>Implementations may additionally accept a raw GraphQL query string as shorthand input.</p>
+    </li>
+    <li><p>Execute one GraphQL operation per tool call.</p></li>
+    <li>
+      <p>
+        If the provided document contains multiple operations, reject the tool call as invalid
+        input.
+      </p>
+    </li>
+    <li>
+      <p><code>operationName</code> selection is intentionally out of scope for this extension.</p>
+    </li>
+    <li>
+      <p>
+        Reuse the configured Linear endpoint and auth from the active Symphony workflow/runtime
+        config; do not require the coding agent to read raw tokens from disk.
+      </p>
+    </li>
+    <li>
+      <p>Tool result semantics:</p>
+      <ul>
+        <li>
+          transport success + no top-level GraphQL <code>errors</code> -&gt;
+          <code>success=true</code>
+        </li>
+        <li>
+          top-level GraphQL <code>errors</code> present -&gt; <code>success=false</code>, but
+          preserve the GraphQL response body for debugging
+        </li>
+        <li>
+          invalid input, missing auth, or transport failure -&gt; <code>success=false</code> with an
+          error payload
+        </li>
+      </ul>
+    </li>
+    <li>
+      <p>
+        Return the GraphQL response or error payload as structured tool output that the model can
+        inspect in-session.
+      </p>
+    </li>
+  </ul>
+</blockquote>
+<p>
+  That is a grab bag of "specification-shaped" sentences that reads like an agent's work product:
+  lacking coherence, purpose, or understanding of the bigger picture.
+</p>
+<p>
+  A specification document like this <strong>must necessarily be slop</strong>, even if it were
+  authored by a human, because they're optimizing for delivery time rather than coherence or
+  clarity. In the current engineering climate we can no longer take for granted that specifications
+  are the product of careful thought and deliberation.
+</p>
+<h3>Conclusion</h3>
+<p>
+  Specifications were never meant to be time-saving devices. If you are optimizing for delivery time
+  then you are likely better off authoring the code directly rather than going through an
+  intermediate specification document.
+</p>
+<p>
+  More generally, the principle of "garbage in, garbage out" applies here. There is no world where
+  you input a document lacking clarity and detail and get a coding agent to reliably fill in that
+  missing clarity and detail. Coding agents are not mind readers and even if they were there isn't
+  much they can do if your own thoughts are confused.
+</p>
+<h2>Footnotes</h2>
+<ol>
+  <li>
+    <p>
+      If you're wondering why the code snippet isn't highlighted that's because I'm preserving the
+      GitHub-flavored markdown exactly as I found it in the original document. All the code snippets
+      are explicitly annotated as <code>text</code> (one of many signs that this document is
+      AI-generated). In fact, this is likely an example of the model obeying the letter rather than
+      the spirit of the request. I'm pretty sure what happened is the human asked the AI to convert
+      an initial draft of the project to a prose specification and the AI decided that labeling the
+      code snippets as <code>text</code> made them more like prose rather than code.
+      <a
+        data-footnote-backref=""
+        href="https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fnref-1"
+        >↩</a
+      >
+    </p>
+  </li>
+  <li>
+    <p>
+      People often tell me "you would get better results if you generated code in a more mainstream
+      language rather than Haskell" to which I reply: if the agent has difficulty generating Haskell
+      code then that suggests agents aren't capable of reliably generalizing beyond their training
+      data.
+      <a
+        data-footnote-backref=""
+        href="https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fnref-2"
+        >↩</a
+      >
+    </p>
+  </li>
+  <li>
+    <p>
+      You can also try this same exercise yourself if you think I held it wrong.
+      <a
+        data-footnote-backref=""
+        href="https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fnref-3"
+        >↩</a
+      >
+    </p>
+  </li>
+</ol>

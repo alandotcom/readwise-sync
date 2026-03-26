@@ -1,0 +1,402 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`convertHtml snapshot: haskellforall article 1`] = `
+"This post is essentially [this comic strip](https://www.commitstrip.com/en/2016/08/25/a-very-comprehensive-and-precise-spec/?)
+
+![](https://haskellforall.com/imgs/a-sufficiently-detailed-spec-is-code/comic.jpg)
+
+For a long time I didn't need a post like the one I'm about to write. If someone brought up the idea of generating code from specifications I'd share the above image with them and that would usually do the trick.
+
+However, agentic coding advocates claim to have found a way to defy gravity and generate code purely from specification documents. Moreover, they've also muddied the waters enough that I believe the above comic strip warrants additional commentary for why their claims are misleading.
+
+In my experience their advocacy is rooted in two common misconceptions:
+
+- _**Misconception 1:** specification documents are simpler than the corresponding code_
+
+They lean on this misconception when marketing agentic coding to believers who think of agentic coding as the next generation of outsourcing. They dream of engineers being turned into managers who author specification documents which they farm out to a team of agents to do the work, which only works if it's cheaper to specify the work than to do the work.
+
+-_**Misconception 2:** specification work must be more thoughtful than coding work_
+
+They lean on this misconception when marketing agentic coding to skeptics concerned that agentic coding will produce unmaintainable slop. The argument is that filtering the work through a specification document will improve quality and promote better engineering practices.
+
+I'll break down why I believe those are misconceptions using a concrete example.
+
+### Thinly-veiled code
+
+I'll begin from OpenAI's [Symphony](https://github.com/openai/symphony) project, which OpenAI heralds as as an example of how to generate a project from a specification document.
+
+The Symphony project is an agent orchestrator that claims to be generated from a "specification" ([SPEC.md](https://github.com/openai/symphony/blob/b0e0ff0082236a73c12a48483d0c6036fdd31fe1/SPEC.md)
+
+> #### 4.1.6 Live Session (Agent Session Metadata)
+>
+> State tracked while a coding-agent subprocess is running.
+>
+> Fields: - \`session_id\` (string, \`<thread_id>-<turn_id>\`) - \`thread_id\` (string) - \`turn_id\` (string) - \`codex_app_server_pid\` (string or null) - \`last_codex_event\` (string/enum or null) - \`last_codex_timestamp\` (timestamp or null) - \`last_codex_message\` (summarized payload) - \`codex_input_tokens\` (integer) - \`codex_output_tokens\` (integer) - \`codex_total_tokens\` (integer) - \`last_reported_input_tokens\` (integer) - \`last_reported_output_tokens\` (integer) - \`last_reported_total_tokens\` (integer) - \`turn_count\` (integer)  - Number of coding-agent turns started within the current worker lifetime.
+
+… or prose dumps of code:
+
+> ### 8.3 Concurrency Control
+>
+> Global limit: - \`available_slots = max(max_concurrent_agents - running_count, 0)\`
+>
+> Per-state limit: - \`max_concurrent_agents_by_state[state]\` if present (state key normalized) - otherwise fallback to global limit
+>
+> The runtime counts issues by their current tracked state in the \`running\` map. ### 8.4 Retry and Backoff
+>
+> Retry entry creation: - Cancel any existing retry timer for the same issue. - Store \`attempt\`, \`identifier\`, \`error\`, \`due_at_ms\`, and new timer handle.
+>
+> Backoff formula: - Normal continuation retries after a clean worker exit use a short fixed delay of \`1000\` ms. - Failure-driven retries use \`delay = min(10000 * 2^(attempt - 1), agent.max_retry_backoff_ms)\`. - Power is capped by the configured max retry backoff (default \`300000\` / 5m).
+>
+> Retry handling behavior: 1. Fetch active candidate issues (not all issues). 2. Find the specific issue by \`issue_id\`. 3. If not found, release claim. 4. If found and still candidate-eligible:  - Dispatch if slots are available.  - Otherwise requeue with error \`no available orchestrator slots\`.5. If found but no longer active, release claim.
+
+… or sections added explicitly added to babysit the model's code generation, like this:
+
+> ### 6.4 Config Fields Summary (Cheat Sheet)
+>
+> This section is intentionally redundant so a coding agent can implement the config layer quickly. - \`tracker.kind\`: string, required, currently \`linear\`- \`tracker.endpoint\`: string, default \`https://api.linear.app/graphql\` when \`tracker.kind=linear\`
+
+… or outright code<sup>[1](https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fn-1)</sup>
+
+> ## 16. Reference Algorithms (Language-Agnostic) ### 16.1 Service Startup\`\`\`
+function start_service():
+  configure_logging()
+  start_observability_outputs()
+  start_workflow_watch(on_change=reload_and_reapply_workflow)
+
+  state = {
+    poll_interval_ms: get_config_poll_interval_ms(),
+    max_concurrent_agents: get_config_max_concurrent_agents(),
+    running: {},
+    claimed: set(),
+    retry_attempts: {},
+    completed: set(),
+    codex_totals: {input_tokens: 0, output_tokens: 0, total_tokens: 0, seconds_running: 0},
+    codex_rate_limits: null
+  }
+
+  validation = validate_dispatch_config()
+  if validation is not ok:
+    log_validation_error(validation)
+    fail_startup(validation)
+
+  startup_terminal_workspace_cleanup()
+  schedule_tick(delay_ms=0)
+
+  event_loop(state)
+\`\`\`
+
+I feel like it's pretty disingenuous for agentic coding advocates to market this as a substitute for code when the specification document reads like code (or in some cases is literally code).
+
+Don't get me wrong: I'm not saying that specification documents should never include pseudocode or a reference implementation; those are both fairly common in specification work. However, you can't claim that specification documents are a substitute for code when they read like code.
+
+I bring this up because I believe Symphony illustrates the first misconception well:
+
+_**Misconception 1:** specification documents are simpler than the corresponding code_
+
+If you try to make a specification document precise enough to reliably generate a working implementation you **must necessarily contort the document into code** or something strongly resembling code (like highly structured and formal English).
+
+[Dijkstra explains why this is inevitable](https://www.cs.utexas.edu/~EWD/transcriptions/EWD06xx/EWD667.html)
+
+> We know in the meantime that the choice of an interface is not just a division of (a fixed amount of) labour, because the work involved in co-operating and communicating across the interface has to be added. We know in the meantime —from sobering experience, I may add— that a change of interface can easily increase at both sides of the fence the amount of work to be done (even drastically so). Hence the increased preference for what are now called "narrow interfaces". Therefore, although changing to communication between machine and man conducted in the latter's native tongue would greatly increase the machine's burden, we have to challenge the assumption that this would simplify man's life.
+>
+> A short look at the history of mathematics shows how justified this challenge is. Greek mathematics got stuck because it remained a verbal, pictorial activity, Moslem "algebra", after a timid attempt at symbolism, died when it returned to the rhetoric style, and the modern civilized world could only emerge —for better or for worse— when Western Europe could free itself from the fetters of medieval scholasticism —a vain attempt at verbal precision!— thanks to the carefully, or at least consciously designed formal symbolisms that we owe to people like Vieta, Descartes, Leibniz, and (later) Boole.
+
+Agentic coders are learning the hard way that you can't escape the "narrow interfaces" (read: code) that engineering labor requires; you can only transmute that labor into something superficially different which still demands the same precision.
+
+### Flakiness
+
+Also, generating code from specifications _doesn't even reliably work_! I actually tried to do what the Symphony [README](https://github.com/openai/symphony/blob/b0e0ff0082236a73c12a48483d0c6036fdd31fe1/README.md)
+
+> Tell your favorite coding agent to build Symphony in a programming language of your choice:
+> > Implement Symphony according to the following spec: [https://github.com/openai/symphony/blob/main/SPEC.md](https://github.com/openai/symphony/blob/main/SPEC.md)
+
+I asked Claude Code to build Symphony in a programming language of my choice (Haskell<sup>[2](https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fn-2)</sup>
+
+[\`Gabriella439/symphony-haskell\` repository](https://github.com/Gabriella439/symphony-haskell)
+
+Not only were there multiple bugs (which I had to prompt Claude to fix and you can find those fixes in the commit history), but even when things "worked" (meaning: no error messages) the \`codex\` agent just spun silently without making any progress on the following sample Linear ticket:
+
+> ### Create a new blank repository
+>
+> No need to create a GitHub project. Just create a blank \`git\` repository
+
+Ino ther words, Symphony's "vain attempt at verbal precision" (to use Dijkstra's words) **still** fails to reliably generate a working implementation<sup>[3](https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fn-3)</sup>
+
+This problem also isn't limited to Symphony: we see this same problem even for well-known specifications like YAML. The [YAML specification](https://yaml.org/spec/1.2.2/) is extremely detailed, widely used, and includes a [conformance test suite](https://github.com/yaml/yaml-test-suite) and the vast majority of YAML implementations still do not conform fully to the spec.
+
+Symphony could try to fix the flakiness by expanding the specification but it's already pretty long, clocking in at **1/6 the size of the included Elixir implementation!** If the specification were to grow any further they would recapitulate Borges's "On Exactitude in Science" short story:
+
+>…In that Empire, the Art of Cartography attained such Perfection that the map of a single Province occupied the entirety of a City, and the map of the Empire, the entirety of a Province. In time, those Unconscionable Maps no longer satisfied, and the Cartographers Guilds struck a Map of the Empire whose size was that of the Empire, and which coincided point for point with it. The following Generations, who were not so fond of the Study of Cartography as their Forebears had been, saw that that vast Map was Useless, and not without some Pitilessness was it, that they delivered it up to the Inclemencies of Sun and Winters. In the Deserts of the West, still today, there are Tattered Ruins of that Map, inhabited by Animals and Beggars; in all the Land there is no other Relic of the Disciplines of Geography.
+
+### Slop
+
+Specification work is supposed to be _harder_ than coding. Typically the reason we write specification documents before doing the work is to encourage viewing the project through a contemplative and critical lens, because once coding begins we switch gears and become driven with a bias to action.
+
+So then why do I say that this is a misconception:
+
+_**Misconception 2:** specification work must be more thoughtful than coding work_
+
+The problem is that this sort of thoughtfulness is no longer something we can take for granted thanks to the industry push to reduce and devalue labor at tech companies. When you begin from the premise of "I told people specification work should be easier than coding" then you set yourself up to fail. There is no way that you can do the difficult and uncomfortable work that specification writing requires if you optimize for delivery speed. That's how you get something like the Symphony "specification" that looks superficially like a specification document but then falls apart under closer scrutiny.
+
+In fact, the Symphony specification reads as AI-written slop. [Section 10.5](https://github.com/openai/symphony/blob/b0e0ff0082236a73c12a48483d0c6036fdd31fe1/SPEC.md#105-approval-tool-calls-and-user-input-policy)
+
+> \`linear_graphql\` extension contract: - Purpose: execute a raw GraphQL query or mutation against Linear using Symphony's configured tracker auth for the current session. - Availability: only meaningful when \`tracker.kind == "linear"\` and valid Linear auth is configured. - Preferred input shape:\`\`\`
+{
+  "query": "single GraphQL query or mutation document",
+  "variables": {
+    "optional": "graphql variables object"
+  }
+}
+\`\`\`- \`query\` must be a non-empty string. - \`query\` must contain exactly one GraphQL operation. - \`variables\` is optional and, when present, must be a JSON object. - Implementations may additionally accept a raw GraphQL query string as shorthand input. - Execute one GraphQL operation per tool call. - If the provided document contains multiple operations, reject the tool call as invalid input. - \`operationName\` selection is intentionally out of scope for this extension. - Reuse the configured Linear endpoint and auth from the active Symphony workflow/runtime config; do not require the coding agent to read raw tokens from disk. - Tool result semantics:  - transport success + no top-level GraphQL \`errors\` -> \`success=true\`  - top-level GraphQL \`errors\` present -> \`success=false\`, but preserve the GraphQL response body for debugging  - invalid input, missing auth, or transport failure -> \`success=false\` with an error payload - Return the GraphQL response or error payload as structured tool output that the model can inspect in-session.
+
+That is a grab bag of "specification-shaped" sentences that reads like an agent's work product: lacking coherence, purpose, or understanding of the bigger picture.
+
+A specification document like this **must necessarily be slop**, even if it were authored by a human, because they're optimizing for delivery time rather than coherence or clarity. In the current engineering climate we can no longer take for granted that specifications are the product of careful thought and deliberation.
+
+### Conclusion
+
+Specifications were never meant to be time-saving devices. If you are optimizing for delivery time then you are likely better off authoring the code directly rather than going through an intermediate specification document.
+
+More generally, the principle of "garbage in, garbage out" applies here. There is no world where you input a document lacking clarity and detail and get a coding agent to reliably fill in that missing clarity and detail. Coding agents are not mind readers and even if they were there isn't much they can do if your own thoughts are confused.
+
+## Footnotes
+
+1. If you're wondering why the code snippet isn't highlighted that's because I'm preserving the GitHub-flavored markdown exactly as I found it in the original document. All the code snippets are explicitly annotated as \`text\` (one of many signs that this document is AI-generated). In fact, this is likely an example of the model obeying the letter rather than the spirit of the request. I'm pretty sure what happened is the human asked the AI to convert an initial draft of the project to a prose specification and the AI decided that labeling the code snippets as \`text\` made them more like prose rather than code. [↩](https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fnref-1)
+
+- People often tell me "you would get better results if you generated code in a more mainstream language rather than Haskell" to which I reply: if the agent has difficulty generating Haskell code then that suggests agents aren't capable of reliably generalizing beyond their training data. [↩](https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fnref-2)
+- You can also try this same exercise yourself if you think I held it wrong. [↩](https://haskellforall.com/2026/03/a-sufficiently-detailed-spec-is-code/#user-content-fnref-3)"
+`;
+
+exports[`convertHtml snapshot: chrome devtools article 1`] = `
+"We shipped an enhancement to the Chrome DevTools MCP server that many of our users have been asking for: the ability for coding agents to directly connect to active browser sessions.
+
+With this enhancement, coding agents are able to:
+
+1. **Re-use an existing browser session:** Imagine you want your coding agent to fix an issue that is gated behind a sign-in. Your coding agent can now directly access your current browsing session not requiring an additional sign-in.
+2. **Access active debugging sessions:** Coding agents can now access an active debugging session in the DevTools UI. For example, when you discover a failing network request in the Chrome DevTools network panel, select the request and ask your coding agent to investigate it. The same also works with elements selected in the Elements panel. We are excited about this new ability to seamlessly transition between manual and AI-assisted debugging.
+
+See it in action:
+
+The auto connection feature is an addition to the existing ways for the Chrome DevTools MCP to connect to a Chrome instance. Note that you can still:
+
+- Run Chrome with a Chrome DevTools MCP server-specific user profile (current default).
+- Connect to a running Chrome instance with a remote debug port.
+- Run multiple Chrome instances in isolation with each instance running in a temporary profile.
+
+## How it works
+
+We've added a new feature to Chrome M144 (currently in Beta) that allows the Chrome DevTools MCP server to request a remote debugging connection. This new flow builds on top of the [existing remote debugging capabilities of Chrome](https://developer.chrome.com/docs/devtools/remote-debugging/local-server)
+
+\`chrome://inspect#remote-debugging\`
+
+When the Chrome DevTools MCP server is configured with the \`--autoConnect\` option, the MCP server will connect to an active Chrome instance and request a remote debugging session. To avoid misuse by malicious actors, every time the Chrome DevTools MCP server requests a remote debugging session, Chrome will show a dialog to the user and ask for their permission to allow the remote debugging session. In addition to that, while a debugging session is active, Chrome displays the "Chrome is being controlled by automated test software" banner at the top.
+
+![Remote debugging flow: First enable the remote debugging features. Then confirm a remote debug connection request. The debug session will be indicated by a banner text.](https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_2880.png)_The new remote debugging flow and UI in Chrome._
+
+## Get started
+
+To use the new remote debugging capabilities. You have to first enable remote debugging in Chrome and then configure the Chrome DevTools MCP server to use the new auto connection feature.
+
+### Step 1: Set up remote debugging in Chrome
+
+In Chrome (>=144), do the following to set up remote debugging:
+
+1. Navigate to \`chrome://inspect/#remote-debugging\` to enable remote debugging.
+2. Follow the dialog UI to allow or disallow incoming debugging connections.
+
+![Screenshot showing how to enable remote debugging in Chrome](https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_2880.png)_Remote debugging needs to be enabled, before clients can request a remote debugging connection._
+
+### Step 2: Configure Chrome DevTools MCP server to automatically connect to a running Chrome Instance
+
+To connect the \`chrome-devtools-mcp\` server to the running Chrome instance, use \`--autoConnect\` command line argument for the MCP server set.
+
+The following code snippet is an example configuration for gemini-cli:
+
+\`\`\`
+{
+   "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "chrome-devtools-mcp@latest",
+        "--autoConnect",
+        "--channel=beta"
+      ]
+    }
+  }
+}
+\`\`\`
+
+**Note:** you have to specify \`--channel=beta\` until Chrome M144 has reached the stable channel.
+
+### Step 3: Test your setup
+
+Now open gemini-cli and run the following prompt:
+
+\`\`\`
+Check the performance of https://developers.chrome.com
+\`\`\`
+
+**Note:** The \`autoConnect\` option requires the user to start Chrome.
+
+The Chrome DevTools MCP server will try to connect to your running Chrome instance. It shows a dialog asking for user permission:
+
+![Chrome dialog asking the user to enable a remote debugging session.](https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_2880.png)_Chrome asking for user permission to start a remote debugging session._
+
+Clicking **Allow** results in the Chrome DevTools MCP server opening [developers.chrome.com](http://developers.chrome.com) and taking a performance trace.
+
+For full instructions, check out the [README on GitHub](https://github.com/ChromeDevTools/chrome-devtools-mcp/?tab=readme-ov-file#chrome-devtools-mcp)
+
+## Let your coding agent take over your debugging session
+
+Being able to connect to a live Chrome instance means you don't have to choose between automation and manual control. You can use DevTools yourself or hand over a debugging task to your coding agent. If you discover a problem on your website, you can open DevTools to take a look to identify the element that's causing the issue. If you want your coding agent to fix the issue, you can now do so with Chrome DevTools MCP Server. You can select the element in the Elements panel and ask the coding agent to investigate the issue.
+
+The same also works for the Network panel. You can select a network request and ask your coding agent to investigate it.
+
+But this is just a first step. We plan to incrementally expose more and more panel data to coding agents through the Chrome DevTools MCP Server. Stay tuned!"
+`;
+
+exports[`convertHtml snapshot: vercel agents.md article 1`] = `
+"We expected [skills](https://agentskills.io/home)
+
+A compressed 8KB docs index embedded directly in \`AGENTS.md\` achieved a 100% pass rate, while skills maxed out at 79% even with explicit instructions telling the agent to use them. Without those instructions, skills performed no better than having no documentation at all.
+
+Here's what we tried, what we learned, and how you can set this up for your own Next.js projects.
+
+## **The problem we were trying to solve**
+
+AI coding agents rely on training data that becomes outdated. [Next.js 16 introduces](https://nextjs.org/blog/next-16)
+
+\`'use cache'\`\`connection()\`\`forbidden()\`
+
+The reverse can also be true, where you're running an older Next.js version and the model suggests newer APIs that don't exist in your project yet. We wanted to fix this by giving agents access to version-matched documentation.
+
+Before diving into results, a quick explanation of the two approaches we tested:
+
+- **Skills** are an [open standard](https://agentskills.io/)
+
+- [**\`AGENTS.md\`**](https://agents.md/)\`AGENTS.md\`\`CLAUDE.md\`
+
+We built a Next.js docs skill and an \`AGENTS.md\` docs index, then ran them through our eval suite to see which performed better.
+
+Skills seemed like the right abstraction. You package your framework docs into a skill, the agent invokes it when working on Next.js tasks, and you get correct code. Clean separation of concerns, minimal context overhead, and the agent only loads what it needs. There's even a growing directory of reusable skills at [skills.sh](https://skills.sh/)
+
+We expected the agent to encounter a Next.js task, invoke the skill, read version-matched docs, and generate correct code.
+
+Then we ran the evals.
+
+In 56% of eval cases, the skill was never invoked. The agent had access to the documentation but didn't use it. Adding the skill produced no improvement over baseline:
+
+Zero improvement. The skill existed, the agent could use it, and the agent chose not to. On the detailed Build/Lint/Test breakdown, the skill actually performed worse than baseline on some metrics (58% vs 63% on tests), suggesting that an unused skill in the environment may introduce noise or distraction.
+
+This isn't unique to our setup. Agents not reliably using available tools is a [known limitation](https://developers.openai.com/blog/eval-skills)
+
+We tried adding explicit instructions to \`AGENTS.md\` telling the agent to use the skill.
+
+This improved the trigger rate to 95%+ and boosted the pass rate to 79%.
+
+A solid improvement. But we discovered something unexpected about how the instruction wording affected agent behavior.
+
+**Different wordings produced dramatically different results:**
+
+Same skill. Same docs. Different outcomes based on subtle wording changes.
+
+In one eval (the \`'use cache'\` directive test), the "invoke first" approach wrote correct \`page.tsx\` but completely missed the required \`next.config.ts\` changes. The "explore first" approach got both.
+
+This fragility concerned us. If small wording tweaks produce large behavioral swings, the approach feels brittle for production use.
+
+Before drawing conclusions, we needed evals we could trust. Our initial test suite had ambiguous prompts, tests that validated implementation details rather than observable behavior, and a focus on APIs already in model training data. We weren't measuring what we actually cared about.
+
+We hardened the eval suite by removing test leakage, resolving contradictions, and shifting to behavior-based assertions. Most importantly, we added tests targeting Next.js 16 APIs that aren't in model training data.
+
+**APIs in our focused eval suite:**
+
+- \`connection()\` for dynamic rendering
+- \`'use cache'\` directive
+- \`cacheLife()\` and \`cacheTag()\`
+- \`forbidden()\` and \`unauthorized()\`
+- \`proxy.ts\` for API proxying
+- Async \`cookies()\` and \`headers()\`
+- \`after()\`, \`updateTag()\`, \`refresh()\`
+
+All the results that follow come from this hardened eval suite. Every configuration was judged against the same tests, with retries to rule out model variance.
+
+What if we removed the decision entirely? Instead of hoping agents would invoke a skill, we could embed a docs index directly in \`AGENTS.md\`. Not the full documentation, just an index that tells the agent where to find specific doc files that match your project's Next.js version. The agent can then read those files as needed, getting version-accurate information whether you're on the latest release or maintaining an older project.
+
+We added a key instruction to the injected content.
+
+This tells the agent to consult the docs rather than rely on potentially outdated training data.
+
+We ran the hardened eval suite across all four configurations:
+
+![Eval results across all four configurations. AGENTS.md (third column) achieved 100% across Build, Lint, and Test](https://vercel.com/vc-ap-vercel-marketing/_next/image?url=https%3A%2F%2Fassets.vercel.com%2Fimage%2Fupload%2Fcontentful%2Fimage%2Fe5382hct74si%2F5klujg5rHUkECCKEGbllHN%2Fb6cf879ce5a9aa4b88e1c275e460e32f%2FCleanShot_2026-01-21_at_11.19.58_2x.png&w=1920&q=75)_Eval results across all four configurations. AGENTS.md (third column) achieved 100% across Build, Lint, and Test_
+
+**Final pass rates:**
+
+| **Configuration** | **Pass Rate** | **vs Baseline** |
+| --- | --- | --- |
+| Baseline (no docs) | 53% | — |
+| Skill (default behavior) | 53% | +0pp |
+| Skill with explicit instructions | 79% | +26pp |
+| **\`AGENTS.md\`****docs index** | **100%** | **+47pp** |
+
+On the detailed breakdown, \`AGENTS.md\` achieved perfect scores across Build, Lint, and Test.
+
+| **Configuration** | **Build** | **Lint** | **Test** |
+| --- | --- | --- | --- |
+| Baseline | 84% | 95% | 63% |
+| Skill (default behavior) | 84% | 89% | 58% |
+| Skill with explicit instructions | 95% | 100% | 84% |
+| **\`AGENTS.md\`** | **100%** | **100%** | **100%** |
+
+This wasn't what we expected. The "dumb" approach (a static markdown file) outperformed the more sophisticated skill-based retrieval, even when we fine-tuned the skill triggers.
+
+**Why does passive context beat active retrieval?**
+
+Our working theory comes down to three factors.
+
+1. **No decision point.** With \`AGENTS.md\`, there's no moment where the agent must decide "should I look this up?" The information is already present.
+2. **Consistent availability.** Skills load asynchronously and only when invoked. \`AGENTS.md\` content is in the system prompt for every turn.
+3. **No ordering issues.** Skills create sequencing decisions (read docs first vs. explore project first). Passive context avoids this entirely.
+
+Embedding docs in \`AGENTS.md\` risks bloating the context window. We addressed this with compression.
+
+The initial docs injection was around 40KB. We compressed it down to 8KB (an 80% reduction) while maintaining the 100% pass rate. The compressed format uses a pipe-delimited structure that packs the docs index into minimal space:
+
+The full index covers every section of the Next.js documentation:
+
+![The full compressed docs index. Each line maps a directory path to the doc files it contains](https://vercel.com/vc-ap-vercel-marketing/_next/image?url=https%3A%2F%2Fassets.vercel.com%2Fimage%2Fupload%2Fcontentful%2Fimage%2Fe5382hct74si%2F7FuC0523TmDXUKhQNe8pAB%2F9060456f97c3863cb3b35a6404ca17a1%2Fimage_6_.png&w=1920&q=75)_The full compressed docs index. Each line maps a directory path to the doc files it contains_
+
+The agent knows where to find docs without having full content in context. When it needs specific information, it reads the relevant file from the \`.next-docs/\` directory.
+
+One command sets this up for your Next.js project:
+
+\`npx @next/codemod@canary agents-md\`
+
+This functionality is part of the official [\`@next/codemod\` package](https://github.com/vercel/next.js/pull/88961)
+
+This command does three things:
+
+1. Detects your Next.js version
+2. Downloads matching documentation to \`.next-docs/\`
+3. Injects the compressed index into your \`AGENTS.md\`
+
+If you're using an agent that respects \`AGENTS.md\` (like Cursor or other tools), the same approach works.
+
+Skills aren't useless. The \`AGENTS.md\` approach provides broad, horizontal improvements to how agents work with Next.js across all tasks. Skills work better for vertical, action-specific workflows that users explicitly trigger, like "upgrade my Next.js version," "migrate to the App Router," or [applying framework best practices](https://x.com/huozhi/status/2015881140281004438)
+
+That said, for general framework knowledge, passive context currently outperforms on-demand retrieval. If you maintain a framework and want coding agents to generate correct code, consider providing an \`AGENTS.md\` snippet that users can add to their projects.
+
+**Practical recommendations:**
+
+- **Don't wait for skills to improve.** The gap may close as models get better at tool use, but results matter now.
+- **Compress aggressively.** You don't need full docs in context. An index pointing to retrievable files works just as well.
+- **Test with evals.** Build evals targeting APIs not in training data. That's where doc access matters most.
+- **Design for retrieval.** Structure your docs so agents can find and read specific files rather than needing everything upfront.
+
+The goal is to shift agents from pre-training-led reasoning to retrieval-led reasoning. \`AGENTS.md\` turns out to be the most reliable way to make that happen.
+
+_Research and evals by_
+
+[_Jude Gao_](https://x.com/gao_jude)_. CLI available at __\`npx @next/codemod@canary agents-md\`_"
+`;

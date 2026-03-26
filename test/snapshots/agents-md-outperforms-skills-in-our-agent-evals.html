@@ -1,0 +1,449 @@
+<p>
+  We expected
+  <a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://agentskills.io/home"
+    data-zone="null"
+    href="https://agentskills.io/home"
+    >skills</a
+  >
+  to be the solution for teaching coding agents framework-specific knowledge. After building evals
+  focused on Next.js 16 APIs, we found something unexpected.
+</p>
+<p>
+  A compressed 8KB docs index embedded directly in <code>AGENTS.md</code> achieved a 100% pass rate,
+  while skills maxed out at 79% even with explicit instructions telling the agent to use them.
+  Without those instructions, skills performed no better than having no documentation at all.
+</p>
+<p>
+  Here's what we tried, what we learned, and how you can set this up for your own Next.js projects.
+</p>
+<h2><b>The problem we were trying to solve</b></h2>
+<p>
+  AI coding agents rely on training data that becomes outdated.
+  <a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://nextjs.org/blog/next-16"
+    data-zone="null"
+    href="https://nextjs.org/blog/next-16"
+    >Next.js 16 introduces</a
+  >
+  APIs like <code>'use cache'</code>, <code>connection()</code>, and <code>forbidden()</code> that
+  aren't in current model training data. When agents don't know these APIs, they generate incorrect
+  code or fall back to older patterns.
+</p>
+<p>
+  The reverse can also be true, where you're running an older Next.js version and the model suggests
+  newer APIs that don't exist in your project yet. We wanted to fix this by giving agents access to
+  version-matched documentation.
+</p>
+<p>Before diving into results, a quick explanation of the two approaches we tested:</p>
+<ul>
+  <li>
+    <p>
+      <b>Skills</b> are an
+      <a
+        data-track="true"
+        data-track-click-name="article_link"
+        data-track-click-value="https://agentskills.io/"
+        data-zone="null"
+        href="https://agentskills.io/"
+        >open standard</a
+      >
+      for packaging domain knowledge that coding agents can use. A skill bundles prompts, tools, and
+      documentation that an agent can invoke on demand. The idea is that the agent recognizes when
+      it needs framework-specific help, invokes the skill, and gets access to relevant docs.
+    </p>
+  </li>
+  <li>
+    <p>
+      <a
+        data-track="true"
+        data-track-click-name="article_link"
+        data-track-click-value="https://agents.md/"
+        data-zone="null"
+        href="https://agents.md/"
+        ><b><code>AGENTS.md</code></b></a
+      >
+      is a markdown file in your project root that provides persistent context to coding agents.
+      Whatever you put in <code>AGENTS.md</code> is available to the agent on every turn, without
+      the agent needing to decide to load it. Claude Code uses <code>CLAUDE.md</code> for the same
+      purpose.
+    </p>
+  </li>
+</ul>
+<p>
+  We built a Next.js docs skill and an <code>AGENTS.md</code> docs index, then ran them through our
+  eval suite to see which performed better.
+</p>
+<p>
+  Skills seemed like the right abstraction. You package your framework docs into a skill, the agent
+  invokes it when working on Next.js tasks, and you get correct code. Clean separation of concerns,
+  minimal context overhead, and the agent only loads what it needs. There's even a growing directory
+  of reusable skills at
+  <a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://skills.sh/"
+    data-zone="null"
+    href="https://skills.sh/"
+    >skills.sh</a
+  >.
+</p>
+<p>
+  We expected the agent to encounter a Next.js task, invoke the skill, read version-matched docs,
+  and generate correct code.
+</p>
+<p>Then we ran the evals.</p>
+<p>
+  In 56% of eval cases, the skill was never invoked. The agent had access to the documentation but
+  didn't use it. Adding the skill produced no improvement over baseline:
+</p>
+<p>
+  Zero improvement. The skill existed, the agent could use it, and the agent chose not to. On the
+  detailed Build/Lint/Test breakdown, the skill actually performed worse than baseline on some
+  metrics (58% vs 63% on tests), suggesting that an unused skill in the environment may introduce
+  noise or distraction.
+</p>
+<p>
+  This isn't unique to our setup. Agents not reliably using available tools is a
+  <a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://developers.openai.com/blog/eval-skills"
+    data-zone="null"
+    href="https://developers.openai.com/blog/eval-skills"
+    >known limitation</a
+  >
+  of current models.
+</p>
+<p>
+  We tried adding explicit instructions to <code>AGENTS.md</code> telling the agent to use the
+  skill.
+</p>
+<p>This improved the trigger rate to 95%+ and boosted the pass rate to 79%.</p>
+<p>
+  A solid improvement. But we discovered something unexpected about how the instruction wording
+  affected agent behavior.
+</p>
+<p><b>Different wordings produced dramatically different results:</b></p>
+<p>Same skill. Same docs. Different outcomes based on subtle wording changes.</p>
+<p>
+  In one eval (the <code>'use cache'</code> directive test), the "invoke first" approach wrote
+  correct <code>page.tsx</code> but completely missed the required
+  <code>next.config.ts</code> changes. The "explore first" approach got both.
+</p>
+<p>
+  This fragility concerned us. If small wording tweaks produce large behavioral swings, the approach
+  feels brittle for production use.
+</p>
+<p>
+  Before drawing conclusions, we needed evals we could trust. Our initial test suite had ambiguous
+  prompts, tests that validated implementation details rather than observable behavior, and a focus
+  on APIs already in model training data. We weren't measuring what we actually cared about.
+</p>
+<p>
+  We hardened the eval suite by removing test leakage, resolving contradictions, and shifting to
+  behavior-based assertions. Most importantly, we added tests targeting Next.js 16 APIs that aren't
+  in model training data.
+</p>
+<p><b>APIs in our focused eval suite:</b></p>
+<ul>
+  <li>
+    <p><code>connection()</code> for dynamic rendering</p>
+  </li>
+  <li>
+    <p><code>'use cache'</code> directive</p>
+  </li>
+  <li>
+    <p><code>cacheLife()</code> and <code>cacheTag()</code></p>
+  </li>
+  <li>
+    <p><code>forbidden()</code> and <code>unauthorized()</code></p>
+  </li>
+  <li>
+    <p><code>proxy.ts</code> for API proxying</p>
+  </li>
+  <li>
+    <p>Async <code>cookies()</code> and <code>headers()</code></p>
+  </li>
+  <li>
+    <p><code>after()</code>, <code>updateTag()</code>, <code>refresh()</code></p>
+  </li>
+</ul>
+<p>
+  All the results that follow come from this hardened eval suite. Every configuration was judged
+  against the same tests, with retries to rule out model variance.
+</p>
+<p>
+  What if we removed the decision entirely? Instead of hoping agents would invoke a skill, we could
+  embed a docs index directly in <code>AGENTS.md</code>. Not the full documentation, just an index
+  that tells the agent where to find specific doc files that match your project's Next.js version.
+  The agent can then read those files as needed, getting version-accurate information whether you're
+  on the latest release or maintaining an older project.
+</p>
+<p>We added a key instruction to the injected content.</p>
+<p>
+  This tells the agent to consult the docs rather than rely on potentially outdated training data.
+</p>
+<p>We ran the hardened eval suite across all four configurations:</p>
+<figure>
+  <img
+    alt="Eval results across all four configurations. AGENTS.md (third column) achieved 100% across Build, Lint, and Test"
+    data-nimg="1"
+    data-version="v1"
+    src="https://vercel.com/vc-ap-vercel-marketing/_next/image?url=https%3A%2F%2Fassets.vercel.com%2Fimage%2Fupload%2Fcontentful%2Fimage%2Fe5382hct74si%2F5klujg5rHUkECCKEGbllHN%2Fb6cf879ce5a9aa4b88e1c275e460e32f%2FCleanShot_2026-01-21_at_11.19.58_2x.png&amp;w=1920&amp;q=75"
+    srcset="
+      https://vercel.com/vc-ap-vercel-marketing/_next/image?url=https%3A%2F%2Fassets.vercel.com%2Fimage%2Fupload%2Fcontentful%2Fimage%2Fe5382hct74si%2F5klujg5rHUkECCKEGbllHN%2Fb6cf879ce5a9aa4b88e1c275e460e32f%2FCleanShot_2026-01-21_at_11.19.58_2x.png&amp;w=1080&amp;q=75 1x
+    "
+  />
+  <figcaption>
+    Eval results across all four configurations. AGENTS.md (third column) achieved 100% across
+    Build, Lint, and Test
+  </figcaption>
+</figure>
+<p><b>Final pass rates:</b></p>
+<table>
+  <tbody>
+    <tr>
+      <td>
+        <p><b>Configuration</b></p>
+      </td>
+      <td>
+        <p><b>Pass Rate</b></p>
+      </td>
+      <td>
+        <p><b>vs Baseline</b></p>
+      </td>
+    </tr>
+    <tr>
+      <td><p>Baseline (no docs)</p></td>
+      <td><p>53%</p></td>
+      <td><p>—</p></td>
+    </tr>
+    <tr>
+      <td><p>Skill (default behavior)</p></td>
+      <td><p>53%</p></td>
+      <td><p>+0pp</p></td>
+    </tr>
+    <tr>
+      <td><p>Skill with explicit instructions</p></td>
+      <td><p>79%</p></td>
+      <td><p>+26pp</p></td>
+    </tr>
+    <tr>
+      <td>
+        <p>
+          <b><code>AGENTS.md</code></b>
+        </p>
+        <p><b> docs index</b></p>
+      </td>
+      <td>
+        <p><b>100%</b></p>
+      </td>
+      <td>
+        <p><b>+47pp</b></p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  On the detailed breakdown, <code>AGENTS.md</code> achieved perfect scores across Build, Lint, and
+  Test.
+</p>
+<table>
+  <tbody>
+    <tr>
+      <td>
+        <p><b>Configuration</b></p>
+      </td>
+      <td>
+        <p><b>Build</b></p>
+      </td>
+      <td>
+        <p><b>Lint</b></p>
+      </td>
+      <td>
+        <p><b>Test</b></p>
+      </td>
+    </tr>
+    <tr>
+      <td><p>Baseline</p></td>
+      <td><p>84%</p></td>
+      <td><p>95%</p></td>
+      <td><p>63%</p></td>
+    </tr>
+    <tr>
+      <td><p>Skill (default behavior)</p></td>
+      <td><p>84%</p></td>
+      <td><p>89%</p></td>
+      <td><p>58%</p></td>
+    </tr>
+    <tr>
+      <td><p>Skill with explicit instructions</p></td>
+      <td><p>95%</p></td>
+      <td><p>100%</p></td>
+      <td><p>84%</p></td>
+    </tr>
+    <tr>
+      <td>
+        <p>
+          <b><code>AGENTS.md</code></b>
+        </p>
+      </td>
+      <td>
+        <p><b>100%</b></p>
+      </td>
+      <td>
+        <p><b>100%</b></p>
+      </td>
+      <td>
+        <p><b>100%</b></p>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  This wasn't what we expected. The "dumb" approach (a static markdown file) outperformed the more
+  sophisticated skill-based retrieval, even when we fine-tuned the skill triggers.
+</p>
+<p><b>Why does passive context beat active retrieval?</b></p>
+<p>Our working theory comes down to three factors.</p>
+<ol>
+  <li>
+    <p>
+      <b>No decision point.</b> With <code>AGENTS.md</code>, there's no moment where the agent must
+      decide "should I look this up?" The information is already present.
+    </p>
+  </li>
+  <li>
+    <p>
+      <b>Consistent availability.</b> Skills load asynchronously and only when invoked.
+      <code>AGENTS.md</code> content is in the system prompt for every turn.
+    </p>
+  </li>
+  <li>
+    <p>
+      <b>No ordering issues.</b> Skills create sequencing decisions (read docs first vs. explore
+      project first). Passive context avoids this entirely.
+    </p>
+  </li>
+</ol>
+<p>
+  Embedding docs in <code>AGENTS.md</code> risks bloating the context window. We addressed this with
+  compression.
+</p>
+<p>
+  The initial docs injection was around 40KB. We compressed it down to 8KB (an 80% reduction) while
+  maintaining the 100% pass rate. The compressed format uses a pipe-delimited structure that packs
+  the docs index into minimal space:
+</p>
+<p>The full index covers every section of the Next.js documentation:</p>
+<figure>
+  <img
+    alt="The full compressed docs index. Each line maps a directory path to the doc files it contains"
+    data-nimg="1"
+    data-version="v1"
+    src="https://vercel.com/vc-ap-vercel-marketing/_next/image?url=https%3A%2F%2Fassets.vercel.com%2Fimage%2Fupload%2Fcontentful%2Fimage%2Fe5382hct74si%2F7FuC0523TmDXUKhQNe8pAB%2F9060456f97c3863cb3b35a6404ca17a1%2Fimage_6_.png&amp;w=1920&amp;q=75"
+    srcset="
+      https://vercel.com/vc-ap-vercel-marketing/_next/image?url=https%3A%2F%2Fassets.vercel.com%2Fimage%2Fupload%2Fcontentful%2Fimage%2Fe5382hct74si%2F7FuC0523TmDXUKhQNe8pAB%2F9060456f97c3863cb3b35a6404ca17a1%2Fimage_6_.png&amp;w=1080&amp;q=75 1x
+    "
+  />
+  <figcaption>
+    The full compressed docs index. Each line maps a directory path to the doc files it contains
+  </figcaption>
+</figure>
+<p>
+  The agent knows where to find docs without having full content in context. When it needs specific
+  information, it reads the relevant file from the <code>.next-docs/</code> directory.
+</p>
+<p>One command sets this up for your Next.js project:</p>
+<p><code>npx @next/codemod@canary agents-md</code></p>
+<p>
+  This functionality is part of the official
+  <a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://github.com/vercel/next.js/pull/88961"
+    data-zone="null"
+    href="https://github.com/vercel/next.js/pull/88961"
+    ><code>@next/codemod</code> package</a
+  >.
+</p>
+<p>This command does three things:</p>
+<ol>
+  <li><p>Detects your Next.js version</p></li>
+  <li>
+    <p>Downloads matching documentation to <code>.next-docs/</code></p>
+  </li>
+  <li>
+    <p>Injects the compressed index into your <code>AGENTS.md</code></p>
+  </li>
+</ol>
+<p>
+  If you're using an agent that respects <code>AGENTS.md</code> (like Cursor or other tools), the
+  same approach works.
+</p>
+<p>
+  Skills aren't useless. The <code>AGENTS.md</code> approach provides broad, horizontal improvements
+  to how agents work with Next.js across all tasks. Skills work better for vertical, action-specific
+  workflows that users explicitly trigger, like "upgrade my Next.js version," "migrate to the App
+  Router," or
+  <a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://x.com/huozhi/status/2015881140281004438"
+    data-zone="null"
+    href="https://x.com/huozhi/status/2015881140281004438"
+    >applying framework best practices</a
+  >. The two approaches complement each other.
+</p>
+<p>
+  That said, for general framework knowledge, passive context currently outperforms on-demand
+  retrieval. If you maintain a framework and want coding agents to generate correct code, consider
+  providing an <code>AGENTS.md</code> snippet that users can add to their projects.
+</p>
+<p><b>Practical recommendations:</b></p>
+<ul>
+  <li>
+    <p>
+      <b>Don't wait for skills to improve.</b> The gap may close as models get better at tool use,
+      but results matter now.
+    </p>
+  </li>
+  <li>
+    <p>
+      <b>Compress aggressively.</b> You don't need full docs in context. An index pointing to
+      retrievable files works just as well.
+    </p>
+  </li>
+  <li>
+    <p>
+      <b>Test with evals.</b> Build evals targeting APIs not in training data. That's where doc
+      access matters most.
+    </p>
+  </li>
+  <li>
+    <p>
+      <b>Design for retrieval.</b> Structure your docs so agents can find and read specific files
+      rather than needing everything upfront.
+    </p>
+  </li>
+</ul>
+<p>
+  The goal is to shift agents from pre-training-led reasoning to retrieval-led reasoning.
+  <code>AGENTS.md</code> turns out to be the most reliable way to make that happen.
+</p>
+<p>
+  <i>Research and evals by </i
+  ><a
+    data-track="true"
+    data-track-click-name="article_link"
+    data-track-click-value="https://x.com/gao_jude"
+    data-zone="null"
+    href="https://x.com/gao_jude"
+    ><i>Jude Gao</i></a
+  ><i>. CLI available at </i><i><code>npx @next/codemod@canary agents-md</code></i>
+</p>

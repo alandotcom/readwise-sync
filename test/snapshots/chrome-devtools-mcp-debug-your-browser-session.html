@@ -1,0 +1,210 @@
+<p>
+  We shipped an enhancement to the Chrome DevTools MCP server that many of our users have been
+  asking for: the ability for coding agents to directly connect to active browser sessions.
+</p>
+<p>With this enhancement, coding agents are able to:</p>
+<ol>
+  <li>
+    <strong>Re-use an existing browser session:</strong> Imagine you want your coding agent to fix
+    an issue that is gated behind a sign-in. Your coding agent can now directly access your current
+    browsing session not requiring an additional sign-in.
+  </li>
+  <li>
+    <strong>Access active debugging sessions:</strong> Coding agents can now access an active
+    debugging session in the DevTools UI. For example, when you discover a failing network request
+    in the Chrome DevTools network panel, select the request and ask your coding agent to
+    investigate it. The same also works with elements selected in the Elements panel. We are excited
+    about this new ability to seamlessly transition between manual and AI-assisted debugging.
+  </li>
+</ol>
+<p>See it in action:</p>
+<figure>
+  <video controls="" height="2160" playsinline="" width="3840">
+    <source
+      src="https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/video/autoconnect-short.mp4"
+      type="video/mp4"
+    />
+  </video>
+</figure>
+<p>
+  The auto connection feature is an addition to the existing ways for the Chrome DevTools MCP to
+  connect to a Chrome instance. Note that you can still:
+</p>
+<ul>
+  <li>Run Chrome with a Chrome DevTools MCP server-specific user profile (current default).</li>
+  <li>Connect to a running Chrome instance with a remote debug port.</li>
+  <li>
+    Run multiple Chrome instances in isolation with each instance running in a temporary profile.
+  </li>
+</ul>
+<h2 data-text="How it works">How it works</h2>
+<p>
+  We've added a new feature to Chrome M144 (currently in Beta) that allows the Chrome DevTools MCP
+  server to request a remote debugging connection. This new flow builds on top of the
+  <a href="https://developer.chrome.com/docs/devtools/remote-debugging/local-server"
+    >existing remote debugging capabilities of Chrome</a
+  >. By default, remote debugging connections are disabled in Chrome. Developers have to explicitly
+  enable the feature first by going to <code>chrome://inspect#remote-debugging</code>.
+</p>
+<p>
+  When the Chrome DevTools MCP server is configured with the <code>--autoConnect</code> option, the
+  MCP server will connect to an active Chrome instance and request a remote debugging session. To
+  avoid misuse by malicious actors, every time the Chrome DevTools MCP server requests a remote
+  debugging session, Chrome will show a dialog to the user and ask for their permission to allow the
+  remote debugging session. In addition to that, while a debugging session is active, Chrome
+  displays the "Chrome is being controlled by automated test software" banner at the top.
+</p>
+<figure>
+  <img
+    alt="Remote debugging flow: First enable the remote debugging features. Then confirm a remote debug connection request. The debug session will be indicated by a banner text."
+    sizes="(max-width: 840px) 100vw, 856px"
+    src="https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_2880.png"
+    srcset="
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_36.png     36w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_48.png     48w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_72.png     72w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_96.png     96w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_480.png   480w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_720.png   720w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_856.png   856w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_960.png   960w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_1440.png 1440w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_1920.png 1920w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/devtools-mcp-auto-connection-diagram_2880.png 2880w
+    "
+  />
+  <figcaption>The new remote debugging flow and UI in Chrome.</figcaption>
+</figure>
+<h2 data-text="Get started">Get started</h2>
+<p>
+  To use the new remote debugging capabilities. You have to first enable remote debugging in Chrome
+  and then configure the Chrome DevTools MCP server to use the new auto connection feature.
+</p>
+<h3 data-text="Step 1: Set up remote debugging in Chrome">
+  Step 1: Set up remote debugging in Chrome
+</h3>
+<p>In Chrome (&gt;=144), do the following to set up remote debugging:</p>
+<ol>
+  <li>Navigate to <code>chrome://inspect/#remote-debugging</code> to enable remote debugging.</li>
+  <li>Follow the dialog UI to allow or disallow incoming debugging connections.</li>
+</ol>
+<figure>
+  <img
+    alt="Screenshot showing how to enable remote debugging in Chrome"
+    sizes="(max-width: 840px) 100vw, 856px"
+    src="https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_2880.png"
+    srcset="
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_36.png     36w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_48.png     48w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_72.png     72w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_96.png     96w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_480.png   480w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_720.png   720w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_856.png   856w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_960.png   960w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_1440.png 1440w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_1920.png 1920w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-remote-debugging_2880.png 2880w
+    "
+  />
+  <figcaption>
+    Remote debugging needs to be enabled, before clients can request a remote debugging connection.
+  </figcaption>
+</figure>
+<h3
+  data-text="Step 2: Configure Chrome DevTools MCP server to automatically connect to a running Chrome Instance"
+>
+  Step 2: Configure Chrome DevTools MCP server to automatically connect to a running Chrome Instance
+</h3>
+<p>
+  To connect the <code>chrome-devtools-mcp</code> server to the running Chrome instance, use
+  <code>--autoConnect</code> command line argument for the MCP server set.
+</p>
+<p>The following code snippet is an example configuration for gemini-cli:</p>
+<pre><code>{
+   "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": [
+        "chrome-devtools-mcp@latest",
+        "--autoConnect",
+        "--channel=beta"
+      ]
+    }
+  }
+}
+</code></pre>
+<aside>
+  <strong>Note:</strong> you have to specify <code>--channel=beta</code> until Chrome M144 has
+  reached the stable channel.
+</aside>
+<h3 data-text="Step 3: Test your setup">Step 3: Test your setup</h3>
+<p>Now open gemini-cli and run the following prompt:</p>
+<pre><code>Check the performance of https://developers.chrome.com
+</code></pre>
+<aside>
+  <strong>Note:</strong> The <code>autoConnect</code> option requires the user to start Chrome.
+</aside>
+<p>
+  The Chrome DevTools MCP server will try to connect to your running Chrome instance. It shows a
+  dialog asking for user permission:
+</p>
+<figure>
+  <img
+    alt="Chrome dialog asking the user to enable a remote debugging session."
+    sizes="(max-width: 840px) 100vw, 856px"
+    src="https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_2880.png"
+    srcset="
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_36.png     36w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_48.png     48w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_72.png     72w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_96.png     96w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_480.png   480w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_720.png   720w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_856.png   856w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_960.png   960w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_1440.png 1440w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_1920.png 1920w,
+      https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/image/chrome-enable-remote-debugging_2880.png 2880w
+    "
+  />
+  <figcaption>Chrome asking for user permission to start a remote debugging session.</figcaption>
+</figure>
+<p>
+  Clicking <strong>Allow</strong> results in the Chrome DevTools MCP server opening
+  <a href="http://developers.chrome.com">developers.chrome.com</a> and taking a performance trace.
+</p>
+<p>
+  For full instructions, check out the
+  <a
+    href="https://github.com/ChromeDevTools/chrome-devtools-mcp/?tab=readme-ov-file#chrome-devtools-mcp"
+    >README on GitHub</a
+  >.
+</p>
+<h2 data-text="Let your coding agent take over your debugging session">
+  Let your coding agent take over your debugging session
+</h2>
+<p>
+  Being able to connect to a live Chrome instance means you don't have to choose between automation
+  and manual control. You can use DevTools yourself or hand over a debugging task to your coding
+  agent. If you discover a problem on your website, you can open DevTools to take a look to identify
+  the element that's causing the issue. If you want your coding agent to fix the issue, you can now
+  do so with Chrome DevTools MCP Server. You can select the element in the Elements panel and ask
+  the coding agent to investigate the issue.
+</p>
+<p>
+  The same also works for the Network panel. You can select a network request and ask your coding
+  agent to investigate it.
+</p>
+<figure>
+  <video controls="" height="2160" playsinline="" width="3840">
+    <source
+      src="https://developer.chrome.com/static/blog/chrome-devtools-mcp-debug-your-browser-session/video/select-network-request.mp4"
+      type="video/mp4"
+    />
+  </video>
+</figure>
+<p>
+  But this is just a first step. We plan to incrementally expose more and more panel data to coding
+  agents through the Chrome DevTools MCP Server. Stay tuned!
+</p>
