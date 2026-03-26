@@ -11,6 +11,7 @@ export function buildMarkdown(doc: ReaderDocument, highlights: V2Highlight[]): s
   if (doc.author) meta.push(`**Author:** ${doc.author}`);
   if (doc.site_name) meta.push(`**Source:** ${doc.site_name}`);
   if (doc.source_url) meta.push(`**URL:** ${doc.source_url}`);
+  if (doc.url) meta.push(`**Readwise:** ${doc.url}`);
   if (doc.published_date) meta.push(`**Published:** ${doc.published_date}`);
   meta.push(`**Saved:** ${doc.saved_at?.split("T")[0] || doc.created_at.split("T")[0]}`);
   if (tags.length > 0) meta.push(`**Tags:** ${tags.join(", ")}`);

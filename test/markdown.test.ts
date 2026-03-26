@@ -34,6 +34,7 @@ describe("buildMarkdown", () => {
     expect(md).toContain("**Author:** Jane Doe");
     expect(md).toContain("**Source:** Example Blog");
     expect(md).toContain("**URL:** https://example.com/article");
+    expect(md).toContain("**Readwise:** https://readwise.io/reader/abc");
     expect(md).toContain("**Published:** 2025-01-10");
     expect(md).toContain("**Saved:** 2025-01-15");
     expect(md).toContain("**Word count:** 500");
