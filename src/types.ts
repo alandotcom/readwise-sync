@@ -1,47 +1,25 @@
-export interface ReaderDocument {
-  id: string;
-  url: string;
-  source_url: string;
-  title: string;
-  author: string;
-  source: string;
-  category: string;
-  location: string;
-  tags: Record<string, any>;
-  site_name: string;
-  word_count: number;
-  created_at: string;
-  updated_at: string;
-  published_date: string | null;
-  summary: string;
-  notes: string;
-  parent_id: string | null;
-  reading_progress: number;
-  saved_at: string;
-  html_content?: string;
-}
+import type { z } from "zod";
+import type {
+  ReaderDocumentSchema,
+  V2HighlightSchema,
+  V2BookExportSchema,
+  CliConfigSchema,
+  SyncCommandSchema,
+  StatusCommandSchema,
+  IndexCommandSchema,
+  ResetCommandSchema,
+  HelpCommandSchema,
+  VersionCommandSchema,
+} from "./schemas.ts";
 
-export interface V2Highlight {
-  id: number;
-  text: string;
-  note: string;
-  location: number;
-  location_type: string;
-  highlighted_at: string;
-  url: string | null;
-  color: string;
-  tags: Array<{ name: string }>;
-}
+export type ReaderDocument = z.infer<typeof ReaderDocumentSchema>;
+export type V2Highlight = z.infer<typeof V2HighlightSchema>;
+export type V2BookExport = z.infer<typeof V2BookExportSchema>;
 
-export interface V2BookExport {
-  user_book_id: number;
-  title: string;
-  author: string;
-  readable_title: string;
-  source: string;
-  source_url: string;
-  unique_url: string;
-  category: string;
-  document_note: string;
-  highlights: V2Highlight[];
-}
+export type CliConfig = z.infer<typeof CliConfigSchema>;
+export type SyncCommand = z.infer<typeof SyncCommandSchema>;
+export type StatusCommand = z.infer<typeof StatusCommandSchema>;
+export type IndexCommand = z.infer<typeof IndexCommandSchema>;
+export type ResetCommand = z.infer<typeof ResetCommandSchema>;
+export type HelpCommand = z.infer<typeof HelpCommandSchema>;
+export type VersionCommand = z.infer<typeof VersionCommandSchema>;

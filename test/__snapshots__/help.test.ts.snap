@@ -1,0 +1,40 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`formatHelp snapshot: main help 1`] = `
+"readwise-sync — Sync Readwise Reader articles to markdown
+
+Usage: readwise-sync [command] [options]
+
+Commands:
+  sync       Fetch articles and write markdown (default)
+  status     Show sync state and statistics
+  index      Reindex markdown files into qmd
+  reset      Clear sync state to force full re-sync
+
+Options:
+  -h, --help       Show help
+  -v, --version    Show version
+  -d, --dir DIR    Output directory (default: $READWISE_DIR or ./articles)
+
+Run 'readwise-sync <command> --help' for command-specific help."
+`;
+
+exports[`formatHelp snapshot: sync help 1`] = `
+"readwise-sync sync [options] [DIR]
+
+Fetch new articles from Readwise Reader and write markdown files.
+This is the default command when none is specified.
+
+Options:
+  --dry-run        Preview changes without writing files
+  --limit N        Fetch at most N articles
+  --full           Ignore last sync timestamp, re-fetch everything
+  --no-index       Skip qmd indexing after sync
+  -d, --dir DIR    Output directory
+
+Examples:
+  readwise-sync                          # incremental sync
+  readwise-sync sync --dry-run --limit 5 # preview 5 articles
+  readwise-sync sync --full              # full re-fetch
+  readwise-sync sync ~/notes/readwise    # custom output dir"
+`;

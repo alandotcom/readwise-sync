@@ -118,3 +118,7 @@ export function mergeHighlightsToDb(db: Database, fresh: Map<string, V2Highlight
 export function countDocs(db: Database): number {
   return (db.query("SELECT count(*) as n FROM docs").get() as { n: number }).n;
 }
+
+export function countHighlights(db: Database): number {
+  return (db.query("SELECT count(*) as n FROM highlights").get() as { n: number }).n;
+}

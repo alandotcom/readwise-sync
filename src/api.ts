@@ -1,4 +1,5 @@
-import type { ReaderDocument, V2Highlight, V2BookExport } from "./types.ts";
+import type { ReaderDocument, V2Highlight } from "./types.ts";
+import { DocumentListResponseSchema, HighlightExportResponseSchema } from "./schemas.ts";
 import { API_V3, API_V2, LOCATIONS } from "./config.ts";
 
 async function apiFetch(url: string, token: string, retries = 3): Promise<Response> {
@@ -47,10 +48,7 @@ export async function fetchDocuments(
       console.log(`Fetching ${location} articles (page ${page})...`);
 
       const res = await apiFetch(`${API_V3}/list/?${params}`, token);
-      const data = (await res.json()) as {
-        results: ReaderDocument[];
-        nextPageCursor: string | null;
-      };
+      const data = DocumentListResponseSchema.parse(await res.json());
 
       const articles = data.results.filter((d) => d.parent_id === null);
       allDocs.push(...articles);
@@ -93,10 +91,7 @@ export async function fetchHighlights(
     console.log(`Fetching highlights (page ${page})...`);
 
     const res = await apiFetch(`${API_V2}/export/?${params}`, token);
-    const data = (await res.json()) as {
-      results: V2BookExport[];
-      nextPageCursor: string | null;
-    };
+    const data = HighlightExportResponseSchema.parse(await res.json());
 
     for (const book of data.results) {
       if (!book.source_url || book.highlights.length === 0) continue;

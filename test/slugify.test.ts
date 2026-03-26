@@ -36,5 +36,5 @@ test("preserves hyphens in titles", () => {
 });
 
 test("handles unicode by stripping non-word chars", () => {
-  expect(slugify("Caf\u00e9 & R\u00e9sum\u00e9")).toBe("caf-rsum");
+  expect(slugify("Caf\u00E9 & R\u00E9sum\u00E9")).toBe("caf-rsum");
 });

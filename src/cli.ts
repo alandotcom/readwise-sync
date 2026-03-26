@@ -1,11 +1,91 @@
 import { join } from "path";
+import {
+  SyncCommandSchema,
+  StatusCommandSchema,
+  IndexCommandSchema,
+  ResetCommandSchema,
+  HelpCommandSchema,
+  VersionCommandSchema,
+} from "./schemas.ts";
+import type { CliConfig } from "./types.ts";
 
-export interface CliConfig {
-  token: string;
-  dryRun: boolean;
-  limit: number;
-  outputDir: string;
-  dbPath: string;
+const COMMANDS = ["sync", "status", "index", "reset"] as const;
+type CommandName = (typeof COMMANDS)[number];
+
+function isCommand(s: string): s is CommandName {
+  return (COMMANDS as readonly string[]).includes(s);
+}
+
+function hasFlag(args: string[], flag: string): boolean {
+  return args.includes(flag);
+}
+
+function getFlagValue(args: string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  return idx === -1 ? undefined : args[idx + 1];
+}
+
+function resolveOutputDir(
+  args: string[],
+  env: Record<string, string | undefined>,
+  scriptDir: string,
+): string {
+  const skip = new Set<number>();
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--limit" || args[i] === "--dir" || args[i] === "-d") {
+      skip.add(i);
+      skip.add(i + 1);
+      i++;
+    } else if (args[i]!.startsWith("--") || args[i] === "-h") {
+      skip.add(i);
+    }
+  }
+  for (let i = 0; i < args.length; i++) {
+    if (!skip.has(i)) return args[i]!;
+  }
+  return env.READWISE_DIR || join(scriptDir, "articles");
+}
+
+function resolveGlobalOptions(
+  args: string[],
+  env: Record<string, string | undefined>,
+  scriptDir: string,
+) {
+  const token = env.READWISE_API_KEY;
+  if (!token) {
+    throw new Error(
+      "READWISE_API_KEY is required in .env\nGet your token at https://readwise.io/access_token",
+    );
+  }
+  const dirFlag = getFlagValue(args, "--dir") ?? getFlagValue(args, "-d");
+  const outputDir = dirFlag || resolveOutputDir(args, env, scriptDir);
+  return { token, outputDir, dbPath: join(outputDir, ".sync.sqlite") };
+}
+
+function parseSyncCommand(
+  args: string[],
+  env: Record<string, string | undefined>,
+  scriptDir: string,
+) {
+  const global = resolveGlobalOptions(args, env, scriptDir);
+  const limitStr = getFlagValue(args, "--limit");
+  return SyncCommandSchema.parse({
+    command: "sync",
+    ...global,
+    dryRun: hasFlag(args, "--dry-run"),
+    limit: limitStr ? parseInt(limitStr, 10) : Infinity,
+    full: hasFlag(args, "--full"),
+    noIndex: hasFlag(args, "--no-index"),
+  });
+}
+
+function parseResetCommand(
+  args: string[],
+  env: Record<string, string | undefined>,
+  scriptDir: string,
+) {
+  const global = resolveGlobalOptions(args, env, scriptDir);
+  return ResetCommandSchema.parse({ command: "reset", ...global, hard: hasFlag(args, "--hard") });
 }
 
 export function parseCliArgs(
@@ -13,43 +93,34 @@ export function parseCliArgs(
   env: Record<string, string | undefined>,
   scriptDir: string,
 ): CliConfig {
-  const token = env.READWISE_API_KEY;
-  if (!token) {
-    throw new Error(
-      "READWISE_API_KEY is required in .env\nGet your token at https://readwise.io/access_token",
-    );
+  const args = argv.slice(2);
+
+  if (args.length === 0 || hasFlag(args, "--help") || hasFlag(args, "-h")) {
+    const sub = args.find((a) => isCommand(a));
+    return HelpCommandSchema.parse({ command: "help", subcommand: sub });
   }
 
-  const dryRun = argv.includes("--dry-run");
-
-  const limitIdx = argv.indexOf("--limit");
-  const limit = limitIdx !== -1 ? parseInt(argv[limitIdx + 1]!, 10) : Infinity;
-
-  // First positional arg that isn't a flag or a flag's value
-  const skip = new Set<number>();
-  for (let i = 2; i < argv.length; i++) {
-    if (argv[i] === "--limit") {
-      skip.add(i);
-      skip.add(i + 1);
-      i++;
-    } else if (argv[i]!.startsWith("--")) {
-      skip.add(i);
-    }
+  if (hasFlag(args, "--version") || hasFlag(args, "-v")) {
+    return VersionCommandSchema.parse({ command: "version" });
   }
-  let outputDir: string | undefined;
-  for (let i = 2; i < argv.length; i++) {
-    if (!skip.has(i)) {
-      outputDir = argv[i]!;
-      break;
-    }
-  }
-  outputDir = outputDir || env.READWISE_DIR || join(scriptDir, "articles");
 
-  return {
-    token,
-    dryRun,
-    limit,
-    outputDir,
-    dbPath: join(outputDir, ".sync.sqlite"),
-  };
+  const command: CommandName = isCommand(args[0]!) ? args[0]! : "sync";
+  const cmdArgs = isCommand(args[0]!) ? args.slice(1) : args;
+
+  switch (command) {
+    case "sync":
+      return parseSyncCommand(cmdArgs, env, scriptDir);
+    case "status":
+      return StatusCommandSchema.parse({
+        command: "status",
+        ...resolveGlobalOptions(cmdArgs, env, scriptDir),
+      });
+    case "index":
+      return IndexCommandSchema.parse({
+        command: "index",
+        ...resolveGlobalOptions(cmdArgs, env, scriptDir),
+      });
+    case "reset":
+      return parseResetCommand(cmdArgs, env, scriptDir);
+  }
 }

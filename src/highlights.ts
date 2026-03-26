@@ -1,10 +1,25 @@
 import type { V2Highlight } from "./types.ts";
 
+function normalize(s: string): string {
+  return s.replaceAll(/\s+/g, " ").trim().toLowerCase();
+}
+
+function appendUnmatched(result: string, unmatched: V2Highlight[]): string {
+  if (unmatched.length === 0) return result;
+  let out = result + "\n\n---\n\n## Highlights\n";
+  for (const hl of unmatched) {
+    out += `\n> ${hl.text}\n`;
+    if (hl.note?.trim()) {
+      out += `>\n> **Note:** ${hl.note.trim()}\n`;
+    }
+  }
+  return out;
+}
+
 export function insertHighlights(markdown: string, highlights: V2Highlight[]): string {
   if (highlights.length === 0) return markdown;
 
-  const sorted = [...highlights].sort((a, b) => a.location - b.location);
-  const normalize = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  const sorted = highlights.toSorted((a, b) => a.location - b.location);
 
   let result = markdown;
   const unmatched: V2Highlight[] = [];
@@ -40,15 +55,5 @@ export function insertHighlights(markdown: string, highlights: V2Highlight[]): s
     }
   }
 
-  if (unmatched.length > 0) {
-    result += "\n\n---\n\n## Highlights\n";
-    for (const hl of unmatched) {
-      result += `\n> ${hl.text}\n`;
-      if (hl.note?.trim()) {
-        result += `>\n> **Note:** ${hl.note.trim()}\n`;
-      }
-    }
-  }
-
-  return result;
+  return appendUnmatched(result, unmatched);
 }
