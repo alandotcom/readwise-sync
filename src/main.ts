@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 
+import { join } from "path";
 import { parseCliArgs } from "./cli.ts";
 import { VERSION } from "./config.ts";
 import { formatHelp } from "./help.ts";
@@ -9,7 +10,7 @@ import { runIndex } from "./commands/index.ts";
 import { runReset } from "./commands/reset.ts";
 
 try {
-  const config = parseCliArgs(process.argv, process.env, import.meta.dir);
+  const config = parseCliArgs(process.argv, process.env, join(import.meta.dir, ".."));
 
   switch (config.command) {
     case "help":
