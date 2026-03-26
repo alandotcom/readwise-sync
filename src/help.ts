@@ -25,17 +25,20 @@ Fetch new articles from Readwise Reader and write markdown files.
 This is the default command when none is specified.
 
 Options:
-  --dry-run        Preview changes without writing files
-  --limit N        Fetch at most N articles
-  --full           Ignore last sync timestamp, re-fetch everything
-  --no-index       Skip qmd indexing after sync
-  -d, --dir DIR    Output directory
+  --dry-run          Preview changes without writing files
+  --limit N          Fetch at most N articles
+  --full             Ignore last sync timestamp, re-fetch everything
+  --no-index         Skip qmd indexing after sync
+  --local            Read from local Readwise Reader app (instant, no API)
+  --reader-db DIR    Path to Reader app data dir (auto-detected on macOS)
+  -d, --dir DIR      Output directory
 
 Examples:
-  readwise-sync                          # incremental sync
-  readwise-sync sync --dry-run --limit 5 # preview 5 articles
-  readwise-sync sync --full              # full re-fetch
-  readwise-sync sync ~/notes/readwise    # custom output dir
+  readwise-sync                            # incremental sync via API
+  readwise-sync sync --local               # sync from local Reader app
+  readwise-sync sync --dry-run --limit 5   # preview 5 articles
+  readwise-sync sync --full                # full re-fetch
+  readwise-sync sync ~/notes/readwise      # custom output dir
 `.trim(),
 
   status: `

@@ -25,6 +25,17 @@ async function apiFetch(url: string, token: string, retries = 3): Promise<Respon
   throw new Error("Max retries exceeded");
 }
 
+/** Fetch a single document by ID with HTML content. Returns null if not found. */
+export async function fetchDocumentById(
+  token: string,
+  docId: string,
+): Promise<ReaderDocument | null> {
+  const params = new URLSearchParams({ id: docId, withHtmlContent: "true" });
+  const res = await apiFetch(`${API_V3}/list/?${params}`, token);
+  const data = DocumentListResponseSchema.parse(await res.json());
+  return data.results[0] ?? null;
+}
+
 export async function fetchDocuments(
   token: string,
   updatedAfter?: string,

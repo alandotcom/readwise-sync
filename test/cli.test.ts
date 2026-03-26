@@ -169,6 +169,51 @@ describe("index command", () => {
   });
 });
 
+describe("local mode", () => {
+  test("parses --local", () => {
+    const config = parse("sync", "--local");
+    expect(config).toHaveProperty("local", true);
+  });
+
+  test("defaults local to false", () => {
+    const config = parse("sync");
+    expect(config).toHaveProperty("local", false);
+  });
+
+  test("--local does not require READWISE_API_KEY", () => {
+    const config = parseCliArgs(["bun", "main.ts", "sync", "--local"], {}, scriptDir);
+    expect(config).toHaveProperty("local", true);
+    expect(config).toHaveProperty("token", "");
+  });
+
+  test("parses --reader-db", () => {
+    const config = parse("sync", "--local", "--reader-db", "/custom/path");
+    expect(config).toHaveProperty("readerDbDir", "/custom/path");
+  });
+
+  test("--reader-db implies --local", () => {
+    const config = parseCliArgs(
+      ["bun", "main.ts", "sync", "--reader-db", "/custom/path"],
+      {},
+      scriptDir,
+    );
+    expect(config).toHaveProperty("local", true);
+    expect(config).toHaveProperty("token", "");
+  });
+
+  test("--reader-db not mistaken for positional dir", () => {
+    const config = parse("sync", "--local", "--reader-db", "/reader/path", "/out/dir");
+    expect(config).toHaveProperty("readerDbDir", "/reader/path");
+    expect(config).toHaveProperty("outputDir", "/out/dir");
+  });
+
+  test("--local with token still works", () => {
+    const config = parse("sync", "--local");
+    expect(config).toHaveProperty("local", true);
+    expect(config).toHaveProperty("token", "test-token");
+  });
+});
+
 describe("reset command", () => {
   test("parses reset", () => {
     const config = parse("reset");

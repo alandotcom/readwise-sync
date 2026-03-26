@@ -32,7 +32,12 @@ function resolveOutputDir(
 ): string {
   const skip = new Set<number>();
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--limit" || args[i] === "--dir" || args[i] === "-d") {
+    if (
+      args[i] === "--limit" ||
+      args[i] === "--dir" ||
+      args[i] === "-d" ||
+      args[i] === "--reader-db"
+    ) {
       skip.add(i);
       skip.add(i + 1);
       i++;
@@ -50,9 +55,10 @@ function resolveGlobalOptions(
   args: string[],
   env: Record<string, string | undefined>,
   scriptDir: string,
+  requireToken = true,
 ) {
-  const token = env.READWISE_API_KEY;
-  if (!token) {
+  const token = env.READWISE_API_KEY ?? "";
+  if (requireToken && !token) {
     throw new Error(
       "READWISE_API_KEY is required in .env\nGet your token at https://readwise.io/access_token",
     );
@@ -67,8 +73,10 @@ function parseSyncCommand(
   env: Record<string, string | undefined>,
   scriptDir: string,
 ) {
-  const global = resolveGlobalOptions(args, env, scriptDir);
+  const local = hasFlag(args, "--local") || !!getFlagValue(args, "--reader-db");
+  const global = resolveGlobalOptions(args, env, scriptDir, !local);
   const limitStr = getFlagValue(args, "--limit");
+  const readerDb = getFlagValue(args, "--reader-db");
   return SyncCommandSchema.parse({
     command: "sync",
     ...global,
@@ -76,6 +84,8 @@ function parseSyncCommand(
     limit: limitStr ? parseInt(limitStr, 10) : Infinity,
     full: hasFlag(args, "--full"),
     noIndex: hasFlag(args, "--no-index"),
+    local,
+    readerDbDir: readerDb,
   });
 }
 

@@ -15,7 +15,8 @@
     {
       "files": ["test/**"],
       "rules": {
-        "no-immediate-mutation": "off"
+        "no-immediate-mutation": "off",
+        "max-lines": "off"
       }
     }
   ]

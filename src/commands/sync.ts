@@ -1,6 +1,8 @@
 import { join } from "path";
-import type { SyncCommand } from "../types.ts";
-import { fetchDocuments, fetchHighlights } from "../api.ts";
+import type { SyncCommand, ReaderDocument, V2Highlight } from "../types.ts";
+import { fetchDocuments, fetchDocumentById, fetchHighlights } from "../api.ts";
+import { fetchLocalDocuments, fetchLocalHighlights } from "../local.ts";
+import { READER_DB_DIR } from "../config.ts";
 import {
   openSyncDb,
   getMeta,
@@ -16,7 +18,7 @@ import { slugify } from "../slugify.ts";
 import { runIndex } from "./index.ts";
 
 export async function runSync(config: SyncCommand) {
-  const { token, dryRun, limit, outputDir, dbPath, full, noIndex } = config;
+  const { token, dryRun, limit, outputDir, dbPath, full, noIndex, local, readerDbDir } = config;
 
   if (dryRun) console.log("=== DRY RUN — no files will be written ===\n");
 
@@ -38,20 +40,57 @@ export async function runSync(config: SyncCommand) {
     console.log(`First run — full sync\n`);
   }
 
-  const docs = await fetchDocuments(token, updatedAfter, limit);
-  console.log(`\nFetched ${docs.length} articles\n`);
+  let docs: ReaderDocument[];
+  let freshHighlights: Map<string, V2Highlight[]>;
 
-  if (docs.length === 0) {
-    console.log("Nothing to sync.");
-    if (!dryRun) {
-      setMeta(syncDb, "last_sync", new Date().toISOString());
+  if (local) {
+    const readerDir = readerDbDir ?? READER_DB_DIR;
+    console.log(`Reading from local Reader DB: ${readerDir}\n`);
+    docs = fetchLocalDocuments(readerDir, updatedAfter, limit === Infinity ? undefined : limit);
+    console.log(`\nFound ${docs.length} articles\n`);
+
+    if (docs.length === 0) {
+      console.log("Nothing to sync.");
+      if (!dryRun) setMeta(syncDb, "last_sync", new Date().toISOString());
+      syncDb.close();
+      return;
     }
-    syncDb.close();
-    return;
+
+    const articleIds = new Set(docs.map((d) => d.id));
+    freshHighlights = fetchLocalHighlights(readerDir, updatedAfter, articleIds);
+  } else {
+    if (!token) {
+      throw new Error("READWISE_API_KEY is required for API mode");
+    }
+    docs = await fetchDocuments(token, updatedAfter, limit);
+    console.log(`\nFetched ${docs.length} articles\n`);
+
+    if (docs.length === 0) {
+      console.log("Nothing to sync.");
+      if (!dryRun) setMeta(syncDb, "last_sync", new Date().toISOString());
+      syncDb.close();
+      return;
+    }
+
+    const docSourceUrls = new Set(docs.map((d) => d.source_url).filter(Boolean));
+    freshHighlights = await fetchHighlights(token, updatedAfter, docSourceUrls);
   }
 
-  const docSourceUrls = new Set(docs.map((d) => d.source_url).filter(Boolean));
-  const freshHighlights = await fetchHighlights(token, updatedAfter, docSourceUrls);
+  // In local mode, backfill content from the API for docs missing HTML
+  if (local && token) {
+    const missing = docs.filter((d) => !d.html_content);
+    if (missing.length > 0) {
+      console.log(`Fetching ${missing.length} article(s) missing from local cache via API...`);
+      for (const doc of missing) {
+        const fetched = await fetchDocumentById(token, doc.id);
+        if (fetched?.html_content) {
+          doc.html_content = fetched.html_content;
+          console.log(`  ✓ ${doc.title}`);
+        }
+      }
+    }
+  }
+
   if (!dryRun) {
     mergeHighlightsToDb(syncDb, freshHighlights);
   }
