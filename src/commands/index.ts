@@ -1,12 +1,9 @@
-import { join } from "path";
-import { homedir } from "os";
 import { createStore } from "@tobilu/qmd";
-import { QMD_COLLECTION, QMD_CONTEXT } from "../config.ts";
+import { QMD_COLLECTION, QMD_CONTEXT, QMD_DB_PATH } from "../config.ts";
 
 export async function runIndex(config: { outputDir: string }) {
   console.log(`\nIndexing into qmd...`);
-  const dbPath = join(homedir(), ".cache/qmd/index.sqlite");
-  const store = await createStore({ dbPath });
+  const store = await createStore({ dbPath: QMD_DB_PATH });
 
   await store.addCollection(QMD_COLLECTION, {
     path: config.outputDir,

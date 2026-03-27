@@ -17,8 +17,13 @@ import { buildMarkdown } from "../markdown.ts";
 import { slugify } from "../slugify.ts";
 import { runIndex } from "./index.ts";
 
+function localDbExists(dir: string): Promise<boolean> {
+  return Bun.file(join(dir, "reader.sqlite")).exists();
+}
+
 export async function runSync(config: SyncCommand) {
-  const { token, dryRun, limit, outputDir, dbPath, full, noIndex, local, readerDbDir } = config;
+  const { token, dryRun, limit, outputDir, dbPath, full, noIndex, readerDbDir } = config;
+  const local = config.local || (await localDbExists(readerDbDir ?? READER_DB_DIR));
 
   if (dryRun) console.log("=== DRY RUN — no files will be written ===\n");
 
@@ -60,7 +65,9 @@ export async function runSync(config: SyncCommand) {
     freshHighlights = fetchLocalHighlights(readerDir, updatedAfter, articleIds);
   } else {
     if (!token) {
-      throw new Error("READWISE_API_KEY is required for API mode");
+      throw new Error(
+        "READWISE_API_KEY is required in .env (or use --local for local Reader app)\nGet your token at https://readwise.io/access_token",
+      );
     }
     docs = await fetchDocuments(token, updatedAfter, limit);
     console.log(`\nFetched ${docs.length} articles\n`);

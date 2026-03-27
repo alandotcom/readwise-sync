@@ -9,6 +9,7 @@ Commands:
   sync       Fetch articles and write markdown (default)
   status     Show sync state and statistics
   index      Reindex markdown files into qmd
+  qmd        QMD operations (embed, status)
   reset      Clear sync state to force full re-sync
 
 Options:

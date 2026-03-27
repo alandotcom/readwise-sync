@@ -14,13 +14,16 @@ import type { ReaderDocument, V2Highlight } from "./types.ts";
 
 // --- Helpers (exported for testing) ---
 
-export function msToIso(ms: number): string {
-  return new Date(ms).toISOString();
+export function msToIso(ms: number | string): string {
+  const n = typeof ms === "string" ? Number(ms) : ms;
+  if (Number.isNaN(n)) return new Date(0).toISOString();
+  return new Date(n).toISOString();
 }
 
-export function msToDateStr(ms: number): string | null {
-  if (!ms || ms <= 0) return null;
-  return new Date(ms).toISOString().split("T")[0]!;
+export function msToDateStr(ms: number | string): string | null {
+  const n = typeof ms === "string" ? Number(ms) : ms;
+  if (!n || n <= 0) return null;
+  return new Date(n).toISOString().split("T")[0]!;
 }
 
 /** Convert a string ULID to a stable numeric ID for the sync DB. */
@@ -43,9 +46,9 @@ interface LocalArticleData {
   tags?: Record<string, unknown>;
   site_name?: string;
   word_count?: number;
-  saved_at?: number;
-  updated?: number;
-  published_date?: number;
+  saved_at?: number | string;
+  updated?: number | string;
+  published_date?: number | string;
   summary?: string;
   notes?: string;
   parsed_doc_id?: number;
@@ -70,7 +73,7 @@ export function mapArticleRow(data: LocalArticleData, html?: string): ReaderDocu
   const updatedAt = data.updated ? msToIso(data.updated) : savedAt;
   return {
     id: data.id,
-    url: `https://readwise.io/reader/document_raw/${data.id}`,
+    url: `https://read.readwise.io/read/${data.id}`,
     source_url: data.url ?? "",
     title: data.title ?? "",
     author: data.author ?? "",
@@ -110,7 +113,12 @@ export function mapHighlightRow(data: LocalHighlightData): V2Highlight {
 // --- Database access ---
 
 function openReadOnly(path: string): Database {
-  return new Database(path, { readonly: true });
+  // Don't use { readonly: true } — bun:sqlite's readonly mode can't read WAL
+  // databases that another process (Reader app) has open. Opening without
+  // readonly still allows concurrent reads safely.
+  const db = new Database(path, { readwrite: true, create: false });
+  db.run("PRAGMA query_only = ON");
+  return db;
 }
 
 /** Batch-fetch HTML content from the content cache DB for the given parsed_doc_ids. */

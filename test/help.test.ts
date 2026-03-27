@@ -7,6 +7,7 @@ describe("formatHelp", () => {
     expect(help).toContain("sync");
     expect(help).toContain("status");
     expect(help).toContain("index");
+    expect(help).toContain("qmd");
     expect(help).toContain("reset");
     expect(help).toContain("--help");
     expect(help).toContain("--version");
@@ -35,6 +36,13 @@ describe("formatHelp", () => {
   test("reset help includes --hard", () => {
     const help = formatHelp("reset");
     expect(help).toContain("--hard");
+  });
+
+  test("qmd help includes subcommands", () => {
+    const help = formatHelp("qmd");
+    expect(help).toContain("embed");
+    expect(help).toContain("status");
+    expect(help).toContain("--force");
   });
 
   test("unknown subcommand falls back to main help", () => {

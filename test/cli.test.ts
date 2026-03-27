@@ -61,10 +61,9 @@ describe("sync command", () => {
     expect(config).toHaveProperty("token", "test-token");
   });
 
-  test("throws when token is missing", () => {
-    expect(() => parseCliArgs(["bun", "main.ts", "sync"], {}, scriptDir)).toThrow(
-      "READWISE_API_KEY",
-    );
+  test("token defaults to empty string when missing", () => {
+    const config = parseCliArgs(["bun", "main.ts", "sync"], {}, scriptDir);
+    expect(config).toHaveProperty("token", "");
   });
 
   test("parses --dry-run", () => {
@@ -166,6 +165,42 @@ describe("index command", () => {
   test("index with --dir", () => {
     const config = parse("index", "--dir", "/tmp/out");
     expect(config).toHaveProperty("outputDir", "/tmp/out");
+  });
+});
+
+describe("qmd command", () => {
+  test("qmd embed", () => {
+    const config = parse("qmd", "embed");
+    expect(config.command).toBe("qmd");
+    expect(config).toHaveProperty("subcommand", "embed");
+    expect(config).toHaveProperty("force", false);
+  });
+
+  test("qmd embed --force", () => {
+    const config = parse("qmd", "embed", "--force");
+    expect(config).toHaveProperty("subcommand", "embed");
+    expect(config).toHaveProperty("force", true);
+  });
+
+  test("qmd status", () => {
+    const config = parse("qmd", "status");
+    expect(config.command).toBe("qmd");
+    expect(config).toHaveProperty("subcommand", "status");
+  });
+
+  test("bare qmd shows help", () => {
+    const config = parse("qmd");
+    expect(config).toEqual({ command: "help", subcommand: "qmd" });
+  });
+
+  test("qmd --help shows help", () => {
+    const config = parse("qmd", "--help");
+    expect(config).toEqual({ command: "help", subcommand: "qmd" });
+  });
+
+  test("qmd does not require token", () => {
+    const config = parseCliArgs(["bun", "main.ts", "qmd", "status"], {}, scriptDir);
+    expect(config.command).toBe("qmd");
   });
 });
 

@@ -81,4 +81,30 @@ describe("convertHtml", () => {
     ).text();
     expect(convertHtml(html)).toMatchSnapshot();
   });
+
+  test("handles orphan <tr> without <table> wrapper", () => {
+    const html = '<tr><td colspan="2"></td><td>Content here<p>More content</p></td></tr>';
+    const md = convertHtml(html);
+    expect(md).toContain("Content here");
+    expect(md).toContain("More content");
+  });
+
+  test("handles orphan <td> without <table> wrapper", () => {
+    const html = "<td>Cell content</td><td>Another cell</td>";
+    const md = convertHtml(html);
+    expect(md).toContain("Cell content");
+  });
+
+  test("handles orphan <thead> without <table> wrapper", () => {
+    const html = "<thead><tr><th>Header</th></tr></thead><tbody><tr><td>Data</td></tr></tbody>";
+    const md = convertHtml(html);
+    expect(md).toContain("Header");
+    expect(md).toContain("Data");
+  });
+
+  test("does not wrap normal HTML in <table>", () => {
+    const html = "<p>Normal paragraph</p>";
+    const md = convertHtml(html);
+    expect(md).toBe("Normal paragraph");
+  });
 });

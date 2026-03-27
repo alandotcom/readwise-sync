@@ -25,6 +25,16 @@ export function stripLeadingCruft(md: string): string {
   return result;
 }
 
+const ORPHAN_TABLE_TAG = /^<(?:tr|td|th|thead|tbody|tfoot)[\s>]/i;
+
+/** Wrap orphan table fragments in <table> so @mdream/js doesn't crash. */
+function wrapOrphanTableFragments(html: string): string {
+  if (ORPHAN_TABLE_TAG.test(html.trimStart())) {
+    return `<table>${html}</table>`;
+  }
+  return html;
+}
+
 export function convertHtml(html: string): string {
-  return stripLeadingCruft(htmlToMarkdown(html));
+  return stripLeadingCruft(htmlToMarkdown(wrapOrphanTableFragments(html)));
 }

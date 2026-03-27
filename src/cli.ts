@@ -6,10 +6,12 @@ import {
   ResetCommandSchema,
   HelpCommandSchema,
   VersionCommandSchema,
+  QmdEmbedCommandSchema,
+  QmdStatusCommandSchema,
 } from "./schemas.ts";
 import type { CliConfig } from "./types.ts";
 
-const COMMANDS = ["sync", "status", "index", "reset"] as const;
+const COMMANDS = ["sync", "status", "index", "reset", "qmd"] as const;
 type CommandName = (typeof COMMANDS)[number];
 
 function isCommand(s: string): s is CommandName {
@@ -74,7 +76,7 @@ function parseSyncCommand(
   scriptDir: string,
 ) {
   const local = hasFlag(args, "--local") || !!getFlagValue(args, "--reader-db");
-  const global = resolveGlobalOptions(args, env, scriptDir, !local);
+  const global = resolveGlobalOptions(args, env, scriptDir, false);
   const limitStr = getFlagValue(args, "--limit");
   const readerDb = getFlagValue(args, "--reader-db");
   return SyncCommandSchema.parse({
@@ -94,8 +96,30 @@ function parseResetCommand(
   env: Record<string, string | undefined>,
   scriptDir: string,
 ) {
-  const global = resolveGlobalOptions(args, env, scriptDir);
+  const global = resolveGlobalOptions(args, env, scriptDir, false);
   return ResetCommandSchema.parse({ command: "reset", ...global, hard: hasFlag(args, "--hard") });
+}
+
+function parseQmdCommand(args: string[]): CliConfig {
+  if (args.length === 0 || hasFlag(args, "--help") || hasFlag(args, "-h")) {
+    return HelpCommandSchema.parse({ command: "help", subcommand: "qmd" });
+  }
+  const sub = args[0]!;
+  switch (sub) {
+    case "embed":
+      return QmdEmbedCommandSchema.parse({
+        command: "qmd",
+        subcommand: "embed",
+        force: hasFlag(args, "--force"),
+      });
+    case "status":
+      return QmdStatusCommandSchema.parse({
+        command: "qmd",
+        subcommand: "status",
+      });
+    default:
+      return HelpCommandSchema.parse({ command: "help", subcommand: "qmd" });
+  }
 }
 
 export function parseCliArgs(
@@ -130,6 +154,8 @@ export function parseCliArgs(
         command: "index",
         ...resolveGlobalOptions(cmdArgs, env, scriptDir),
       });
+    case "qmd":
+      return parseQmdCommand(cmdArgs);
     case "reset":
       return parseResetCommand(cmdArgs, env, scriptDir);
   }

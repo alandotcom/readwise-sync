@@ -7,6 +7,7 @@ Commands:
   sync       Fetch articles and write markdown (default)
   status     Show sync state and statistics
   index      Reindex markdown files into qmd
+  qmd        QMD operations (embed, status)
   reset      Clear sync state to force full re-sync
 
 Options:
@@ -65,6 +66,24 @@ Options:
 
 Example:
   readwise-sync index
+`.trim(),
+
+  qmd: `
+readwise-sync qmd <subcommand> [options]
+
+Standalone QMD operations.
+
+Subcommands:
+  embed      Generate vector embeddings for indexed documents
+  status     Show QMD index status
+
+Options (embed):
+  --force    Re-embed all documents, not just new ones
+
+Examples:
+  readwise-sync qmd embed             # embed documents that need it
+  readwise-sync qmd embed --force     # re-embed all documents
+  readwise-sync qmd status            # show index status
 `.trim(),
 
   reset: `

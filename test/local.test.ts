@@ -23,6 +23,10 @@ describe("msToIso", () => {
   test("handles epoch zero", () => {
     expect(msToIso(0)).toBe("1970-01-01T00:00:00.000Z");
   });
+
+  test("handles string timestamps", () => {
+    expect(msToIso("1725554254075")).toBe(new Date(1725554254075).toISOString());
+  });
 });
 
 describe("msToDateStr", () => {
@@ -36,6 +40,10 @@ describe("msToDateStr", () => {
 
   test("returns null for negative", () => {
     expect(msToDateStr(-1)).toBeNull();
+  });
+
+  test("handles string timestamps", () => {
+    expect(msToDateStr("1725554254075")).toBe("2024-09-05");
   });
 });
 

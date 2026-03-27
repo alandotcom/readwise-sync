@@ -8,9 +8,9 @@ export const ReaderDocumentSchema = z.object({
   source_url: z.string(),
   title: z.string(),
   author: z.string().nullable().default(""),
-  source: z.string(),
-  category: z.string(),
-  location: z.string(),
+  source: z.string().nullable().default(""),
+  category: z.string().nullable().default(""),
+  location: z.string().nullable().default(""),
   tags: z.record(z.string(), z.unknown()).nullable().default({}),
   site_name: z.string().nullable().default(""),
   word_count: z.number().nullable().default(0),
@@ -102,6 +102,17 @@ export const VersionCommandSchema = z.object({
   command: z.literal("version"),
 });
 
+export const QmdEmbedCommandSchema = z.object({
+  command: z.literal("qmd"),
+  subcommand: z.literal("embed"),
+  force: z.boolean(),
+});
+
+export const QmdStatusCommandSchema = z.object({
+  command: z.literal("qmd"),
+  subcommand: z.literal("status"),
+});
+
 export const CliConfigSchema = z.union([
   SyncCommandSchema,
   StatusCommandSchema,
@@ -109,4 +120,6 @@ export const CliConfigSchema = z.union([
   ResetCommandSchema,
   HelpCommandSchema,
   VersionCommandSchema,
+  QmdEmbedCommandSchema,
+  QmdStatusCommandSchema,
 ]);
