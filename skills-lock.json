@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "readwise-cli": {
+      "source": "readwiseio/readwise-skills",
+      "sourceType": "github",
+      "computedHash": "74c16c7bf8d748bf051cda3c9bd64bfc9041a2cb50556df7dc4b1bf882f82f23"
+    }
+  }
+}
