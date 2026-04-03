@@ -25,11 +25,11 @@ export function stripLeadingCruft(md: string): string {
   return result;
 }
 
-const ORPHAN_TABLE_TAG = /^<(?:tr|td|th|thead|tbody|tfoot)[\s>]/i;
+const ORPHAN_TABLE_TAG = /<(?:tr|td|th|thead|tbody|tfoot)[\s>]/i;
 
 /** Wrap orphan table fragments in <table> so @mdream/js doesn't crash. */
 function wrapOrphanTableFragments(html: string): string {
-  if (ORPHAN_TABLE_TAG.test(html.trimStart())) {
+  if (ORPHAN_TABLE_TAG.test(html) && !/<table[\s>]/i.test(html)) {
     return `<table>${html}</table>`;
   }
   return html;
