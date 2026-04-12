@@ -93,6 +93,7 @@ describe("mapArticleRow", () => {
   test("maps all fields correctly", () => {
     const doc = mapArticleRow(baseData, "<p>Hello</p>");
     expect(doc.id).toBe("01abc");
+    expect(doc.url).toBe("https://read.readwise.io/read/01abc");
     expect(doc.source_url).toBe("https://example.com/article");
     expect(doc.title).toBe("Test Article");
     expect(doc.author).toBe("Test Author");
@@ -109,6 +110,7 @@ describe("mapArticleRow", () => {
 
   test("handles missing optional fields", () => {
     const doc = mapArticleRow({ id: "01x", url: "https://x.com", title: "X", category: "article" });
+    expect(doc.url).toBe("https://read.readwise.io/read/01x");
     expect(doc.author).toBe("");
     expect(doc.site_name).toBe("");
     expect(doc.word_count).toBe(0);

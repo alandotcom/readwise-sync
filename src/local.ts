@@ -11,6 +11,7 @@
 import { Database } from "bun:sqlite";
 import { join } from "path";
 import type { ReaderDocument, V2Highlight } from "./types.ts";
+import { canonicalReadwiseUrl } from "./readwise-url.ts";
 
 // --- Helpers (exported for testing) ---
 
@@ -73,7 +74,7 @@ export function mapArticleRow(data: LocalArticleData, html?: string): ReaderDocu
   const updatedAt = data.updated ? msToIso(data.updated) : savedAt;
   return {
     id: data.id,
-    url: `https://read.readwise.io/read/${data.id}`,
+    url: canonicalReadwiseUrl(data.id),
     source_url: data.url ?? "",
     title: data.title ?? "",
     author: data.author ?? "",

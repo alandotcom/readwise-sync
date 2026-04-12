@@ -1,6 +1,11 @@
 import type { ReaderDocument, V2Highlight } from "./types.ts";
 import { DocumentListResponseSchema, HighlightExportResponseSchema } from "./schemas.ts";
 import { API_V3, API_V2, LOCATIONS } from "./config.ts";
+import { canonicalReadwiseUrl } from "./readwise-url.ts";
+
+function normalizeDocument(doc: ReaderDocument): ReaderDocument {
+  return { ...doc, url: canonicalReadwiseUrl(doc.id, doc.url) };
+}
 
 async function apiFetch(url: string, token: string, retries = 3): Promise<Response> {
   for (let attempt = 0; attempt < retries; attempt++) {
@@ -33,7 +38,7 @@ export async function fetchDocumentById(
   const params = new URLSearchParams({ id: docId, withHtmlContent: "true" });
   const res = await apiFetch(`${API_V3}/list/?${params}`, token);
   const data = DocumentListResponseSchema.parse(await res.json());
-  return data.results[0] ?? null;
+  return data.results[0] ? normalizeDocument(data.results[0]) : null;
 }
 
 export async function fetchDocuments(
@@ -61,7 +66,7 @@ export async function fetchDocuments(
       const res = await apiFetch(`${API_V3}/list/?${params}`, token);
       const data = DocumentListResponseSchema.parse(await res.json());
 
-      const articles = data.results.filter((d) => d.parent_id === null);
+      const articles = data.results.filter((d) => d.parent_id === null).map(normalizeDocument);
       allDocs.push(...articles);
       console.log(`  Got ${articles.length} articles (${allDocs.length} total)`);
 

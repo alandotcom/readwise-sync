@@ -21,6 +21,13 @@ function localDbExists(dir: string): Promise<boolean> {
   return Bun.file(join(dir, "reader.sqlite")).exists();
 }
 
+async function docHasExpectedReadwiseUrl(filepath: string, readwiseUrl: string): Promise<boolean> {
+  const file = Bun.file(filepath);
+  if (!(await file.exists())) return false;
+  const current = await file.text();
+  return current.includes(`**Readwise:** ${readwiseUrl}`);
+}
+
 export async function runSync(config: SyncCommand) {
   const { token, dryRun, limit, outputDir, dbPath, full, noIndex, readerDbDir } = config;
   const local = config.local || (await localDbExists(readerDbDir ?? READER_DB_DIR));
@@ -121,8 +128,11 @@ export async function runSync(config: SyncCommand) {
       existing.updated_at === doc.updated_at &&
       !freshHighlights.has(doc.source_url)
     ) {
-      skipped++;
-      continue;
+      const filepath = join(outputDir, existing.filename);
+      if (doc.url && (await docHasExpectedReadwiseUrl(filepath, doc.url))) {
+        skipped++;
+        continue;
+      }
     }
 
     const markdown = buildMarkdown(doc, highlights);
