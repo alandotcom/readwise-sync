@@ -35,4 +35,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Sync output and state
 articles/
+.sync.sqlite*
 settings.local.json
