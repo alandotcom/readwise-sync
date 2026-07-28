@@ -6,8 +6,6 @@ describe("formatHelp", () => {
     const help = formatHelp();
     expect(help).toContain("sync");
     expect(help).toContain("status");
-    expect(help).toContain("index");
-    expect(help).toContain("qmd");
     expect(help).toContain("reset");
     expect(help).toContain("--help");
     expect(help).toContain("--version");
@@ -18,7 +16,7 @@ describe("formatHelp", () => {
     expect(help).toContain("--dry-run");
     expect(help).toContain("--limit");
     expect(help).toContain("--full");
-    expect(help).toContain("--no-index");
+    expect(help).toContain("--local");
   });
 
   test("status help", () => {
@@ -27,22 +25,9 @@ describe("formatHelp", () => {
     expect(help).toContain("no API calls");
   });
 
-  test("index help", () => {
-    const help = formatHelp("index");
-    expect(help).toContain("index");
-    expect(help).toContain("qmd");
-  });
-
   test("reset help includes --hard", () => {
     const help = formatHelp("reset");
     expect(help).toContain("--hard");
-  });
-
-  test("qmd help includes subcommands", () => {
-    const help = formatHelp("qmd");
-    expect(help).toContain("embed");
-    expect(help).toContain("status");
-    expect(help).toContain("--force");
   });
 
   test("unknown subcommand falls back to main help", () => {

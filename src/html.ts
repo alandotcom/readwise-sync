@@ -25,13 +25,26 @@ export function stripLeadingCruft(md: string): string {
   return result;
 }
 
-const ORPHAN_TABLE_TAG = /<(?:tr|td|th|thead|tbody|tfoot)[\s>]/i;
+const TABLE_SECTION_TAG = /<(?:tr|td|th|thead|tbody|tfoot)[\s>]/i;
+const TABLE_OPEN_TAG = /<table[\s>]/i;
 
-/** Wrap orphan table fragments in <table> so @mdream/js doesn't crash. */
+/**
+ * Wrap orphan table fragments in <table> so @mdream/js doesn't crash.
+ *
+ * Reader clips some pages (Hacker News especially) partway into a table, so the
+ * markup arrives starting at a bare <tr> or <td> with its opening <table> lost.
+ * mdream then reads the enclosing table's column alignments, finds no table,
+ * and throws on `alignments.length`.
+ *
+ * Testing for "no <table> anywhere" is not enough: a clipped page can still
+ * contain perfectly balanced tables further down. What matters is whether a row
+ * or cell shows up *before* any table opens.
+ */
 function wrapOrphanTableFragments(html: string): string {
-  if (ORPHAN_TABLE_TAG.test(html) && !/<table[\s>]/i.test(html)) {
-    return `<table>${html}</table>`;
-  }
+  const section = html.search(TABLE_SECTION_TAG);
+  if (section === -1) return html;
+  const table = html.search(TABLE_OPEN_TAG);
+  if (table === -1 || section < table) return `<table>${html}</table>`;
   return html;
 }
 

@@ -102,6 +102,24 @@ describe("convertHtml", () => {
     expect(md).toContain("Data");
   });
 
+  test("handles an orphan <tr> that precedes a well-formed table", () => {
+    // Reader clips Hacker News pages mid-table: the markup opens on a bare <tr>
+    // whose <table> was cut off, but complete tables still follow. Checking only
+    // for "no <table> anywhere" misses this and mdream throws on alignments.
+    const html =
+      "<tr><td>Clipped opening cell</td></tr>" +
+      "<table><tbody><tr><td>Intact table cell</td></tr></tbody></table>";
+    const md = convertHtml(html);
+    expect(md).toContain("Clipped opening cell");
+    expect(md).toContain("Intact table cell");
+  });
+
+  test("leaves a well-formed table alone", () => {
+    const html = "<table><tbody><tr><td>Only cell</td></tr></tbody></table>";
+    const md = convertHtml(html);
+    expect(md).toContain("Only cell");
+  });
+
   test("does not wrap normal HTML in <table>", () => {
     const html = "<p>Normal paragraph</p>";
     const md = convertHtml(html);

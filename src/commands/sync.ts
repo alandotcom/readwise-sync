@@ -15,7 +15,7 @@ import {
 } from "../sync-db.ts";
 import { buildMarkdown } from "../markdown.ts";
 import { slugify } from "../slugify.ts";
-import { runIndex } from "./index.ts";
+import { savedCalendarDate, stampSavedDate } from "../file-dates.ts";
 
 function localDbExists(dir: string): Promise<boolean> {
   return Bun.file(join(dir, "reader.sqlite")).exists();
@@ -29,7 +29,7 @@ async function docHasExpectedReadwiseUrl(filepath: string, readwiseUrl: string):
 }
 
 export async function runSync(config: SyncCommand) {
-  const { token, dryRun, limit, outputDir, dbPath, full, noIndex, readerDbDir } = config;
+  const { token, dryRun, limit, outputDir, dbPath, full, readerDbDir } = config;
   const local = config.local || (await localDbExists(readerDbDir ?? READER_DB_DIR));
 
   if (dryRun) console.log("=== DRY RUN — no files will be written ===\n");
@@ -152,6 +152,7 @@ export async function runSync(config: SyncCommand) {
       }
 
       await Bun.write(filepath, markdown);
+      await stampSavedDate(filepath, savedCalendarDate(doc.saved_at, doc.created_at));
       console.log(
         `  ✓ ${filename}${highlights.length > 0 ? ` (${highlights.length} highlights)` : ""}`,
       );
@@ -172,8 +173,4 @@ export async function runSync(config: SyncCommand) {
 
   console.log(`\nDone: ${written} written, ${skipped} unchanged`);
   console.log(`Total documents tracked: ${totalDocs}`);
-
-  if (!dryRun && !noIndex && written > 0) {
-    await runIndex(config);
-  }
 }

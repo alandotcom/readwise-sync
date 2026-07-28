@@ -1,6 +1,6 @@
 # readwise-sync
 
-Syncs Readwise Reader articles to markdown files with highlights inlined as blockquotes, then indexes them into [qmd](https://github.com/tobi/qmd) for search.
+Syncs Readwise Reader articles to markdown files with highlights inlined as blockquotes.
 
 ## Setup
 
@@ -9,30 +9,20 @@ bun install
 cp .env.example .env  # add your READWISE_API_KEY
 ```
 
-Requires [Homebrew SQLite](https://formulae.brew.sh/formula/sqlite) on macOS for qmd vector search:
-
-```sh
-brew install sqlite
-```
-
 ## Usage
 
 ```sh
 bun run start                    # sync articles (auto-detects local Reader app)
 bun src/main.ts --dry-run        # preview without writing
 bun src/main.ts --full           # full re-fetch
-bun src/main.ts qmd status       # check qmd index health
-bun src/main.ts qmd embed        # generate embeddings for search
+bun src/main.ts status           # show sync database stats
+bun src/main.ts reset            # clear last_sync so the next run is full
 ```
+
+Articles are always written to `~/Readwise`. That location is fixed — no flag, environment variable, or path argument can change it.
+
+Each file's modified date is set to the day you saved the article, so sorting by date reflects the order things entered your reading queue.
 
 If the Readwise Reader macOS app is installed, sync reads directly from its local database — instant, no API calls. Otherwise falls back to the Readwise API.
 
-## Initial bulk embedding
-
-For the first load with many documents, use the MLX-based GPU embedder:
-
-```sh
-uv run python -u scripts/initial-load/embed.py
-```
-
-Requires `HF_TOKEN` in `.env` for the gated embeddinggemma model.
+Only documents Readwise classifies as `article` are synced. Tweets, RSS items, newsletters, videos, PDFs, and epubs are skipped.

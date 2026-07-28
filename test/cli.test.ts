@@ -1,19 +1,14 @@
 import { test, expect, describe } from "bun:test";
 import { parseCliArgs } from "../src/cli.ts";
+import { OUTPUT_DIR, SYNC_DB_PATH } from "../src/config.ts";
 
 const baseEnv = { READWISE_API_KEY: "test-token" };
-const scriptDir = "/app";
 
 function parse(...args: string[]) {
-  return parseCliArgs(["bun", "main.ts", ...args], baseEnv, scriptDir);
+  return parseCliArgs(["bun", "main.ts", ...args], baseEnv);
 }
 
 describe("help and version", () => {
-  test("no args shows help", () => {
-    const config = parse();
-    expect(config.command).toBe("help");
-  });
-
   test("--help shows help", () => {
     const config = parse("--help");
     expect(config.command).toBe("help");
@@ -40,12 +35,42 @@ describe("help and version", () => {
   });
 
   test("help and version don't require token", () => {
-    expect(parseCliArgs(["bun", "main.ts", "--help"], {}, scriptDir).command).toBe("help");
-    expect(parseCliArgs(["bun", "main.ts", "--version"], {}, scriptDir).command).toBe("version");
+    expect(parseCliArgs(["bun", "main.ts", "--help"], {}).command).toBe("help");
+    expect(parseCliArgs(["bun", "main.ts", "--version"], {}).command).toBe("version");
+  });
+});
+
+describe("output location", () => {
+  test("always the fixed output dir", () => {
+    expect(parse("sync")).toHaveProperty("outputDir", OUTPUT_DIR);
+    expect(parse("status")).toHaveProperty("outputDir", OUTPUT_DIR);
+    expect(parse("reset")).toHaveProperty("outputDir", OUTPUT_DIR);
+  });
+
+  test("dbPath sits inside the output dir", () => {
+    expect(parse("sync")).toHaveProperty("dbPath", SYNC_DB_PATH);
+    expect(SYNC_DB_PATH.startsWith(OUTPUT_DIR)).toBe(true);
+  });
+
+  test("READWISE_DIR env var no longer redirects output", () => {
+    const config = parseCliArgs(["bun", "main.ts", "sync"], {
+      ...baseEnv,
+      READWISE_DIR: "/custom/dir",
+    });
+    expect(config).toHaveProperty("outputDir", OUTPUT_DIR);
+  });
+
+  test("a stray path argument is rejected rather than used as output dir", () => {
+    expect(() => parse("sync", "/tmp/articles")).toThrow();
+    expect(() => parse("/tmp/articles")).toThrow();
   });
 });
 
 describe("sync command", () => {
+  test("bare invocation syncs", () => {
+    expect(parse().command).toBe("sync");
+  });
+
   test("default command is sync", () => {
     const config = parse("--dry-run");
     expect(config.command).toBe("sync");
@@ -62,7 +87,7 @@ describe("sync command", () => {
   });
 
   test("token defaults to empty string when missing", () => {
-    const config = parseCliArgs(["bun", "main.ts", "sync"], {}, scriptDir);
+    const config = parseCliArgs(["bun", "main.ts", "sync"], {});
     expect(config).toHaveProperty("token", "");
   });
 
@@ -90,57 +115,16 @@ describe("sync command", () => {
     const config = parse("sync", "--full");
     expect(config).toHaveProperty("full", true);
   });
+});
 
-  test("parses --no-index", () => {
-    const config = parse("sync", "--no-index");
-    expect(config).toHaveProperty("noIndex", true);
+describe("unknown commands", () => {
+  test("a typo'd command fails instead of silently syncing", () => {
+    expect(() => parse("snyc")).toThrow(/Unknown command: snyc/);
   });
 
-  test("parses positional output dir", () => {
-    const config = parse("sync", "/tmp/articles");
-    expect(config).toHaveProperty("outputDir", "/tmp/articles");
-  });
-
-  test("parses --dir flag", () => {
-    const config = parse("sync", "--dir", "/tmp/out");
-    expect(config).toHaveProperty("outputDir", "/tmp/out");
-  });
-
-  test("parses -d flag", () => {
-    const config = parse("sync", "-d", "/tmp/out");
-    expect(config).toHaveProperty("outputDir", "/tmp/out");
-  });
-
-  test("skips flags when finding positional arg", () => {
-    const config = parse("sync", "--dry-run", "--limit", "10", "/tmp/out");
-    expect(config).toHaveProperty("outputDir", "/tmp/out");
-    expect(config).toHaveProperty("dryRun", true);
-    expect(config).toHaveProperty("limit", 10);
-  });
-
-  test("falls back to READWISE_DIR env var", () => {
-    const config = parseCliArgs(
-      ["bun", "main.ts", "sync"],
-      { ...baseEnv, READWISE_DIR: "/custom/dir" },
-      scriptDir,
-    );
-    expect(config).toHaveProperty("outputDir", "/custom/dir");
-  });
-
-  test("falls back to scriptDir/articles", () => {
-    const config = parse("sync");
-    expect(config).toHaveProperty("outputDir", "/app/articles");
-  });
-
-  test("dbPath is inside outputDir", () => {
-    const config = parse("sync", "/tmp/out");
-    expect(config).toHaveProperty("dbPath", "/tmp/out/.sync.sqlite");
-  });
-
-  test("implicit sync with positional dir", () => {
-    const config = parse("/tmp/articles");
-    expect(config.command).toBe("sync");
-    expect(config).toHaveProperty("outputDir", "/tmp/articles");
+  test("removed commands fail loudly", () => {
+    expect(() => parse("index")).toThrow(/Unknown command/);
+    expect(() => parse("qmd")).toThrow(/Unknown command/);
   });
 });
 
@@ -148,59 +132,6 @@ describe("status command", () => {
   test("parses status", () => {
     const config = parse("status");
     expect(config.command).toBe("status");
-  });
-
-  test("status with dir", () => {
-    const config = parse("status", "/tmp/out");
-    expect(config).toHaveProperty("outputDir", "/tmp/out");
-  });
-});
-
-describe("index command", () => {
-  test("parses index", () => {
-    const config = parse("index");
-    expect(config.command).toBe("index");
-  });
-
-  test("index with --dir", () => {
-    const config = parse("index", "--dir", "/tmp/out");
-    expect(config).toHaveProperty("outputDir", "/tmp/out");
-  });
-});
-
-describe("qmd command", () => {
-  test("qmd embed", () => {
-    const config = parse("qmd", "embed");
-    expect(config.command).toBe("qmd");
-    expect(config).toHaveProperty("subcommand", "embed");
-    expect(config).toHaveProperty("force", false);
-  });
-
-  test("qmd embed --force", () => {
-    const config = parse("qmd", "embed", "--force");
-    expect(config).toHaveProperty("subcommand", "embed");
-    expect(config).toHaveProperty("force", true);
-  });
-
-  test("qmd status", () => {
-    const config = parse("qmd", "status");
-    expect(config.command).toBe("qmd");
-    expect(config).toHaveProperty("subcommand", "status");
-  });
-
-  test("bare qmd shows help", () => {
-    const config = parse("qmd");
-    expect(config).toEqual({ command: "help", subcommand: "qmd" });
-  });
-
-  test("qmd --help shows help", () => {
-    const config = parse("qmd", "--help");
-    expect(config).toEqual({ command: "help", subcommand: "qmd" });
-  });
-
-  test("qmd does not require token", () => {
-    const config = parseCliArgs(["bun", "main.ts", "qmd", "status"], {}, scriptDir);
-    expect(config.command).toBe("qmd");
   });
 });
 
@@ -216,7 +147,7 @@ describe("local mode", () => {
   });
 
   test("--local does not require READWISE_API_KEY", () => {
-    const config = parseCliArgs(["bun", "main.ts", "sync", "--local"], {}, scriptDir);
+    const config = parseCliArgs(["bun", "main.ts", "sync", "--local"], {});
     expect(config).toHaveProperty("local", true);
     expect(config).toHaveProperty("token", "");
   });
@@ -227,19 +158,9 @@ describe("local mode", () => {
   });
 
   test("--reader-db implies --local", () => {
-    const config = parseCliArgs(
-      ["bun", "main.ts", "sync", "--reader-db", "/custom/path"],
-      {},
-      scriptDir,
-    );
+    const config = parseCliArgs(["bun", "main.ts", "sync", "--reader-db", "/custom/path"], {});
     expect(config).toHaveProperty("local", true);
     expect(config).toHaveProperty("token", "");
-  });
-
-  test("--reader-db not mistaken for positional dir", () => {
-    const config = parse("sync", "--local", "--reader-db", "/reader/path", "/out/dir");
-    expect(config).toHaveProperty("readerDbDir", "/reader/path");
-    expect(config).toHaveProperty("outputDir", "/out/dir");
   });
 
   test("--local with token still works", () => {

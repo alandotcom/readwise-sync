@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@mdream/js": "^1.0.3",
-    "@tobilu/qmd": "^2.1.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {

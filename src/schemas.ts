@@ -75,17 +75,12 @@ export const SyncCommandSchema = GlobalOptionsSchema.extend({
   dryRun: z.boolean(),
   limit: LimitSchema,
   full: z.boolean(),
-  noIndex: z.boolean(),
   local: z.boolean(),
   readerDbDir: z.string().optional(),
 });
 
 export const StatusCommandSchema = GlobalOptionsSchema.extend({
   command: z.literal("status"),
-});
-
-export const IndexCommandSchema = GlobalOptionsSchema.extend({
-  command: z.literal("index"),
 });
 
 export const ResetCommandSchema = GlobalOptionsSchema.extend({
@@ -102,24 +97,10 @@ export const VersionCommandSchema = z.object({
   command: z.literal("version"),
 });
 
-export const QmdEmbedCommandSchema = z.object({
-  command: z.literal("qmd"),
-  subcommand: z.literal("embed"),
-  force: z.boolean(),
-});
-
-export const QmdStatusCommandSchema = z.object({
-  command: z.literal("qmd"),
-  subcommand: z.literal("status"),
-});
-
 export const CliConfigSchema = z.union([
   SyncCommandSchema,
   StatusCommandSchema,
-  IndexCommandSchema,
   ResetCommandSchema,
   HelpCommandSchema,
   VersionCommandSchema,
-  QmdEmbedCommandSchema,
-  QmdStatusCommandSchema,
 ]);

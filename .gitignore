@@ -33,7 +33,6 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# Sync output and state
-articles/
+# Sync state (output itself lives in ~/Readwise, outside the repo)
 .sync.sqlite*
 settings.local.json

@@ -1,6 +1,7 @@
 import type { ReaderDocument, V2Highlight } from "./types.ts";
 import { convertHtml } from "./html.ts";
 import { insertHighlights } from "./highlights.ts";
+import { savedCalendarDate } from "./file-dates.ts";
 
 export function buildMarkdown(doc: ReaderDocument, highlights: V2Highlight[]): string {
   const tags = Object.keys(doc.tags || {});
@@ -13,7 +14,7 @@ export function buildMarkdown(doc: ReaderDocument, highlights: V2Highlight[]): s
   if (doc.source_url) meta.push(`**URL:** ${doc.source_url}`);
   if (doc.url) meta.push(`**Readwise:** ${doc.url}`);
   if (doc.published_date) meta.push(`**Published:** ${doc.published_date}`);
-  meta.push(`**Saved:** ${doc.saved_at?.split("T")[0] || doc.created_at.split("T")[0]}`);
+  meta.push(`**Saved:** ${savedCalendarDate(doc.saved_at, doc.created_at)}`);
   if (tags.length > 0) meta.push(`**Tags:** ${tags.join(", ")}`);
   if (doc.word_count) meta.push(`**Word count:** ${doc.word_count.toLocaleString()}`);
   if (doc.notes?.trim()) meta.push(`**Note:** ${doc.notes.trim()}`);
